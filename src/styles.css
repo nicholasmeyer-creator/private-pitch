@@ -792,7 +792,7 @@ section {
   display: grid;
   gap: 7px;
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 650;
 }
 
 .auth-form input,
@@ -803,7 +803,36 @@ section {
   background: rgba(238, 242, 239, 0.88);
   color: var(--ink);
   font: inherit;
+  font-weight: 400;
   padding: 13px 14px;
+}
+
+.auth-form input::placeholder {
+  color: #87908b;
+  font-weight: 400;
+}
+
+.auth-switch {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.auth-switch button {
+  border: 0;
+  background: transparent;
+  color: var(--fern);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+  padding: 0;
+}
+
+.auth-switch button:hover {
+  text-decoration: underline;
 }
 
 .auth-form .full {
@@ -1050,7 +1079,7 @@ section {
   display: grid;
   gap: 7px;
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 650;
 }
 
 .owner-form input,
@@ -1062,8 +1091,15 @@ section {
   background: #fbfaf6;
   color: var(--ink);
   font: inherit;
+  font-weight: 400;
   padding: 11px 12px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
+}
+
+.owner-form input::placeholder,
+.owner-form textarea::placeholder {
+  color: #87908b;
+  font-weight: 400;
 }
 
 .owner-form input:focus,
@@ -1090,7 +1126,7 @@ section {
   border: 1px solid rgba(36, 92, 69, 0.14);
   background: var(--fern-soft);
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 500;
   padding: 12px;
 }
 
@@ -1106,7 +1142,7 @@ section {
   gap: 10px;
   color: var(--ink);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 500;
 }
 
 .privacy-checklist svg {
@@ -1118,13 +1154,13 @@ section {
 .save-message {
   margin: 0;
   color: var(--fern);
-  font-weight: 800;
+  font-weight: 500;
 }
 
 .auth-note {
   margin: 10px 0 0;
   color: var(--fern);
-  font-weight: 800;
+  font-weight: 500;
 }
 
 .listing-stack,

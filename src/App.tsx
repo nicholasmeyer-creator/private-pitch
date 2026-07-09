@@ -354,7 +354,7 @@ function OwnerWorkspace({ startOnboarding = false }: { startOnboarding?: boolean
             >
               <label>
                 Display name
-                <input defaultValue="Sarah M." />
+                <input placeholder="Sarah M." />
               </label>
               <label>
                 Preferred contact method
@@ -374,7 +374,7 @@ function OwnerWorkspace({ startOnboarding = false }: { startOnboarding?: boolean
               </label>
               <label>
                 Preferred suburb
-                <input defaultValue="Claremont" />
+                <input placeholder="Claremont" />
               </label>
               <div className="privacy-reminder full">
                 Your name, phone, email, exact address, and street position stay hidden from agents until you approve an unlock.
@@ -408,7 +408,7 @@ function OwnerWorkspace({ startOnboarding = false }: { startOnboarding?: boolean
             >
               <label>
                 Suburb
-                <input defaultValue="Claremont" />
+                <input placeholder="Claremont" />
               </label>
               <label>
                 Property type
@@ -421,19 +421,19 @@ function OwnerWorkspace({ startOnboarding = false }: { startOnboarding?: boolean
               </label>
               <label>
                 Size
-                <input defaultValue="4 bed, 3 bath" />
+                <input placeholder="4 bed, 3 bath" />
               </label>
               <label>
                 Parking
-                <input defaultValue="2 garages" />
+                <input placeholder="2 garages" />
               </label>
               <label className="full">
                 Selling range
-                <input defaultValue="R3.4m - R3.8m" />
+                <input placeholder="R3.4m - R3.8m" />
               </label>
               <label className="full">
                 Short note for agents
-                <textarea defaultValue="We are quietly exploring selling and would like to compare serious agent proposals before sharing contact details." />
+                <textarea placeholder="We are quietly exploring selling and would like to compare serious agent proposals before sharing contact details." />
               </label>
               <div className="privacy-reminder full">
                 Hidden from agents: owner name, phone, email, exact address, and street position.
@@ -496,17 +496,19 @@ function SignupScreen({
   role,
   mode,
   onHome,
+  onSwitchMode,
   onComplete
 }: {
   role: SignupRole;
   mode: AuthMode;
   onHome: () => void;
+  onSwitchMode: () => void;
   onComplete: () => void;
 }) {
   const isOwner = role === "owner";
-  const [name, setName] = React.useState(isOwner ? "Sarah M." : "Lerato Mokoena");
-  const [email, setEmail] = React.useState(isOwner ? "owner@example.com" : "agent@example.com");
-  const [password, setPassword] = React.useState("PrivatePitch123!");
+  const [name, setName] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
   const [authStatus, setAuthStatus] = React.useState<string | null>(null);
   const [authBusy, setAuthBusy] = React.useState(false);
   const supabaseReady = hasSupabaseConfig() && supabase;
@@ -547,7 +549,7 @@ function SignupScreen({
                           password,
                           options: {
                             data: {
-                              display_name: name,
+                              display_name: name || (isOwner ? "Property owner" : "Real estate agent"),
                               role,
                               onboarding_complete: false
                             }
@@ -564,7 +566,7 @@ function SignupScreen({
                         password,
                         options: {
                           data: {
-                            display_name: name,
+                            display_name: name || (isOwner ? "Property owner" : "Real estate agent"),
                             role,
                             onboarding_complete: false
                           }
@@ -590,26 +592,40 @@ function SignupScreen({
                 {isSignup && (
                   <label>
                     Full name
-                    <input value={name} onChange={(event) => setName(event.target.value)} />
+                    <input
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      placeholder={isOwner ? "Sarah M." : "Lerato Mokoena"}
+                    />
                   </label>
                 )}
                 <label>
                   Email
-                  <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" />
+                  <input
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder={isOwner ? "owner@example.com" : "agent@example.com"}
+                    type="email"
+                  />
                 </label>
                 <label>
                   Password
-                  <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" />
+                  <input
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="PrivatePitch123!"
+                    type="password"
+                  />
                 </label>
                 {isSignup && !isOwner && (
                   <>
                     <label>
                       Agency
-                      <input defaultValue="Northstar Realty" />
+                      <input placeholder="Northstar Realty" />
                     </label>
                     <label>
                       Focus suburbs
-                      <input defaultValue="Claremont, Newlands, Rondebosch" />
+                      <input placeholder="Claremont, Newlands, Rondebosch" />
                     </label>
                   </>
                 )}
@@ -617,7 +633,7 @@ function SignupScreen({
                   <>
                     <label>
                       Preferred suburb
-                      <input defaultValue="Claremont" />
+                      <input placeholder="Claremont" />
                     </label>
                     <label>
                       Selling timeline
@@ -638,6 +654,12 @@ function SignupScreen({
                 <button className="button" type="submit" disabled={authBusy}>
                   {authBusy ? "Please wait..." : isSignup ? "Create account" : "Sign in"}
                 </button>
+                <div className="auth-switch full">
+                  <span>{isSignup ? "Already have an account?" : "Don't have an account?"}</span>
+                  <button type="button" onClick={onSwitchMode}>
+                    {isSignup ? "Sign in" : "Sign up"}
+                  </button>
+                </div>
                 <button className="ghost-button full" type="button" onClick={onHome}>Back to website</button>
               </form>
       </section>
@@ -1073,15 +1095,15 @@ function AgentWorkspace({ startOnboarding = false }: { startOnboarding?: boolean
             >
               <label>
                 Agency
-                <input defaultValue="Northstar Realty" />
+                <input placeholder="Northstar Realty" />
               </label>
               <label>
                 FFC number
-                <input defaultValue="FFC-2026-01928" />
+                <input placeholder="FFC-2026-01928" />
               </label>
               <label>
                 Focus suburbs
-                <input defaultValue="Claremont, Newlands, Rondebosch" />
+                <input placeholder="Claremont, Newlands, Rondebosch" />
               </label>
               <label>
                 Specialty
@@ -1094,7 +1116,7 @@ function AgentWorkspace({ startOnboarding = false }: { startOnboarding?: boolean
               </label>
               <label className="full">
                 Short profile intro
-                <textarea defaultValue="I help owners understand buyer demand before they commit to a public listing, with a focus on pricing accuracy and low-pressure strategy." />
+                <textarea placeholder="I help owners understand buyer demand before they commit to a public listing, with a focus on pricing accuracy and low-pressure strategy." />
               </label>
               <div className="privacy-reminder full">
                 Owners will see your proposal and profile before deciding whether to open safe chat or approve contact unlock.
@@ -1193,11 +1215,11 @@ function AgentWorkspace({ startOnboarding = false }: { startOnboarding?: boolean
               </label>
               <label>
                 Positioning
-                <input defaultValue="Local family-home specialist" />
+                <input placeholder="Local family-home specialist" />
               </label>
               <label className="full">
                 Your proposal
-                <textarea defaultValue="I know this suburb well and would start with a quiet buyer-match strategy before recommending whether to launch publicly. I can share recent buyer feedback, a pricing view, and a clear first-week plan." />
+                <textarea placeholder="I know this suburb well and would start with a quiet buyer-match strategy before recommending whether to launch publicly. I can share recent buyer feedback, a pricing view, and a clear first-week plan." />
               </label>
               <label>
                 Estimated selling strategy
@@ -1210,7 +1232,7 @@ function AgentWorkspace({ startOnboarding = false }: { startOnboarding?: boolean
               </label>
               <label>
                 Proposal credit
-                <input defaultValue="1 credit reserved" />
+                <input placeholder="1 credit reserved" />
               </label>
               <div className="privacy-reminder full">
                 Contact details are blocked in proposals and chat until the owner approves an unlock request.
@@ -1296,6 +1318,7 @@ export function App() {
         role="owner"
         mode="signup"
         onHome={() => setView("home")}
+        onSwitchMode={() => setView("owner-login")}
         onComplete={() => {
           setFirstRunRole("owner");
           setView("owner");
@@ -1310,6 +1333,7 @@ export function App() {
         role="agent"
         mode="signup"
         onHome={() => setView("home")}
+        onSwitchMode={() => setView("agent-login")}
         onComplete={() => {
           setFirstRunRole("agent");
           setView("agent");
@@ -1324,6 +1348,7 @@ export function App() {
         role="owner"
         mode="login"
         onHome={() => setView("home")}
+        onSwitchMode={() => setView("owner-signup")}
         onComplete={() => {
           setFirstRunRole(null);
           setView("owner");
@@ -1338,6 +1363,7 @@ export function App() {
         role="agent"
         mode="login"
         onHome={() => setView("home")}
+        onSwitchMode={() => setView("agent-signup")}
         onComplete={() => {
           setFirstRunRole(null);
           setView("agent");
