@@ -7,7 +7,11 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const dist = join(root, "dist");
 
 function readEnv() {
-  const values = {};
+  const values = {
+    VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL,
+    VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY,
+    VITE_DEMO_MODE: process.env.VITE_DEMO_MODE
+  };
 
   for (const file of [".env", ".env.local"]) {
     const path = join(root, file);
