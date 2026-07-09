@@ -268,10 +268,11 @@ const agentPipeline = [
 type OwnerTab = "create" | "listings" | "proposals";
 type AgentTab = "feed" | "proposal" | "pipeline";
 type SignupRole = "owner" | "agent";
-type AppView = "home" | "owner" | "agent" | "owner-signup" | "agent-signup";
+type AuthMode = "signup" | "login";
+type AppView = "home" | "owner" | "agent" | "owner-signup" | "agent-signup" | "owner-login" | "agent-login";
 
-function OwnerWorkspace() {
-  const [activeTab, setActiveTab] = React.useState<OwnerTab>("create");
+function OwnerWorkspace({ startOnboarding = false }: { startOnboarding?: boolean }) {
+  const [activeTab, setActiveTab] = React.useState<OwnerTab | "onboarding">(startOnboarding ? "onboarding" : "create");
   const [listingSaved, setListingSaved] = React.useState(false);
 
   return (
@@ -280,10 +281,11 @@ function OwnerWorkspace() {
         <div className="owner-header">
           <div>
             <p className="eyebrow">Property owner workspace</p>
-            <h2>Create your first anonymous listing</h2>
+            <h2>{activeTab === "onboarding" ? "Set up your owner profile" : "Create your first anonymous listing"}</h2>
             <p>
-              A simple workspace for listing privately, comparing agent proposals, and deciding who gets your contact
-              details when you are ready.
+              {activeTab === "onboarding"
+                ? "Tell us how you want to explore selling before you create your first private listing."
+                : "A simple workspace for listing privately, comparing agent proposals, and deciding who gets your contact details when you are ready."}
             </p>
           </div>
           <div className="owner-summary">
@@ -312,6 +314,11 @@ function OwnerWorkspace() {
         </div>
 
         <div className="owner-tabs" role="tablist" aria-label="Owner dashboard tabs">
+          {activeTab === "onboarding" && (
+            <button className="active" type="button">
+              Onboarding
+            </button>
+          )}
           <button className={activeTab === "create" ? "active" : ""} onClick={() => setActiveTab("create")} type="button">
             Create listing
           </button>
@@ -322,6 +329,60 @@ function OwnerWorkspace() {
             Agent proposals
           </button>
         </div>
+
+        {activeTab === "onboarding" && (
+          <div className="owner-panel">
+            <div className="panel-copy">
+              <p className="eyebrow">First-time setup</p>
+              <h3>Owner details stay private until you approve sharing</h3>
+              <p>
+                This information helps the platform guide your listing workflow. Agents still only see suburb-level
+                property details before an unlock is approved.
+              </p>
+              <div className="privacy-checklist">
+                <span><Icon name="shield" /> Owner identity protected</span>
+                <span><Icon name="map" /> Exact address withheld</span>
+                <span><Icon name="userCheck" /> You choose who can contact you</span>
+              </div>
+            </div>
+            <form
+              className="owner-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setActiveTab("create");
+              }}
+            >
+              <label>
+                Display name
+                <input defaultValue="Sarah M." />
+              </label>
+              <label>
+                Preferred contact method
+                <select defaultValue="In-app first">
+                  <option>In-app first</option>
+                  <option>Email after approval</option>
+                  <option>Phone after approval</option>
+                </select>
+              </label>
+              <label>
+                Selling timeline
+                <select defaultValue="Quietly exploring">
+                  <option>Quietly exploring</option>
+                  <option>Next 3 months</option>
+                  <option>This year</option>
+                </select>
+              </label>
+              <label>
+                Preferred suburb
+                <input defaultValue="Claremont" />
+              </label>
+              <div className="privacy-reminder full">
+                Your name, phone, email, exact address, and street position stay hidden from agents until you approve an unlock.
+              </div>
+              <button className="button" type="submit">Continue to create listing</button>
+            </form>
+          </div>
+        )}
 
         {activeTab === "create" && (
           <div className="owner-panel">
@@ -433,59 +494,45 @@ function OwnerWorkspace() {
 
 function SignupScreen({
   role,
+  mode,
   onHome,
   onComplete
 }: {
   role: SignupRole;
+  mode: AuthMode;
   onHome: () => void;
   onComplete: () => void;
 }) {
   const isOwner = role === "owner";
-  const [step, setStep] = React.useState<"account" | "onboarding">("account");
   const [name, setName] = React.useState(isOwner ? "Sarah M." : "Lerato Mokoena");
   const [email, setEmail] = React.useState(isOwner ? "owner@example.com" : "agent@example.com");
   const [password, setPassword] = React.useState("PrivatePitch123!");
   const [authStatus, setAuthStatus] = React.useState<string | null>(null);
   const [authBusy, setAuthBusy] = React.useState(false);
   const supabaseReady = hasSupabaseConfig() && supabase;
-
-  const steps = isOwner
-    ? [
-        ["Create your account", "Use your email and basic details. Your identity is not shown to agents."],
-        ["Add a private listing", "Share suburb, property type, size, and selling range without the exact address."],
-        ["Review agent proposals", "Compare pitches and choose who can request contact access."]
-      ]
-    : [
-        ["Create your agent profile", "Add your agency, suburbs, and positioning so owners understand your fit."],
-        ["Browse private listings", "View anonymous owner opportunities in your selected suburbs."],
-        ["Submit focused proposals", "Pitch your strategy and request contact unlock only after owner interest."]
-      ];
+  const isSignup = mode === "signup";
+  const heading = isSignup
+    ? isOwner ? "Create your owner account" : "Create your agent account"
+    : isOwner ? "Owner login" : "Agent login";
+  const supportingCopy = isSignup
+    ? isOwner
+      ? "List privately, compare agent proposals, and share your details only when you choose."
+      : "Browse private owner opportunities and pitch where your expertise is a strong fit."
+    : "Sign in with your email to continue to your dashboard.";
 
   return (
-    <div className="dashboard-page">
-      <header className="site-header">
-        <div className="header-inner">
-          <button className="brand brand-button" type="button" onClick={onHome}>
-            <span className="brand-mark">C</span>
-            <span>Private Pitch</span>
-          </button>
-          <div className="header-actions">
-            <button className="ghost-button" type="button" onClick={onHome}>Back to website</button>
-          </div>
-        </div>
-      </header>
-      <main className="auth-page">
-        <div className="auth-shell">
-          <section className="auth-card">
-            <p className="eyebrow">{isOwner ? "Property owner sign up" : "Agent sign up"}</p>
-            <h2>{isOwner ? "Start with a private owner account" : "Create your agent workspace"}</h2>
-            <p>
-              {isOwner
-                ? "This demo sign-up shows the first-time owner journey before they create their private listing."
-                : "This demo sign-up shows how an estate agent joins, sets their focus, and starts pitching."}
-            </p>
-
-            {step === "account" ? (
+    <main className="auth-page">
+      <button className="auth-brand" type="button" onClick={onHome}>
+        <span className="brand-mark">P</span>
+        <span>Private Pitch</span>
+      </button>
+      <section className="auth-card">
+        <span className="auth-icon">
+          <Icon name={isOwner ? "home" : "briefcase"} />
+        </span>
+        <p className="eyebrow">{isOwner ? "Property owner" : "Real estate agent"}</p>
+        <h1>{heading}</h1>
+        <p>{supportingCopy}</p>
               <form
                 className="auth-form"
                 onSubmit={async (event) => {
@@ -494,37 +541,58 @@ function SignupScreen({
                   setAuthStatus(null);
 
                   if (supabase) {
-                    const { error } = await supabase.auth.signUp({
-                      email,
-                      password,
-                      options: {
-                        data: {
-                          display_name: name,
-                          role,
-                          onboarding_complete: false
+                    const { error } = isSignup
+                      ? await supabase.auth.signUp({
+                          email,
+                          password,
+                          options: {
+                            data: {
+                              display_name: name,
+                              role,
+                              onboarding_complete: false
+                            }
+                          }
+                        })
+                      : await supabase.auth.signInWithPassword({
+                          email,
+                          password
+                        });
+
+                    if (error && !isSignup) {
+                      const { error: signUpFallbackError } = await supabase.auth.signUp({
+                        email,
+                        password,
+                        options: {
+                          data: {
+                            display_name: name,
+                            role,
+                            onboarding_complete: false
+                          }
                         }
+                      });
+
+                      if (signUpFallbackError) {
+                        setAuthStatus(`Supabase could not sign in yet: ${error.message}. Continuing in prototype mode.`);
                       }
-                    });
-
-                    if (error) {
-                      setAuthStatus(error.message);
-                      setAuthBusy(false);
-                      return;
+                    } else if (error) {
+                      setAuthStatus(`Supabase could not create this account yet: ${error.message}. Continuing in prototype mode.`);
+                    } else {
+                      setAuthStatus(isSignup ? "Account created. Opening your dashboard setup." : "Signed in. Opening your dashboard.");
                     }
-
-                    setAuthStatus("Account created. Continue onboarding to see the first-time flow.");
                   } else {
-                    setAuthStatus("Demo session created locally. Supabase config is not active in this environment.");
+                    setAuthStatus("Demo session created locally.");
                   }
 
                   setAuthBusy(false);
-                  setStep("onboarding");
+                  onComplete();
                 }}
               >
-                <label>
-                  Full name
-                  <input value={name} onChange={(event) => setName(event.target.value)} />
-                </label>
+                {isSignup && (
+                  <label>
+                    Full name
+                    <input value={name} onChange={(event) => setName(event.target.value)} />
+                  </label>
+                )}
                 <label>
                   Email
                   <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" />
@@ -533,7 +601,7 @@ function SignupScreen({
                   Password
                   <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" />
                 </label>
-                {!isOwner && (
+                {isSignup && !isOwner && (
                   <>
                     <label>
                       Agency
@@ -545,7 +613,7 @@ function SignupScreen({
                     </label>
                   </>
                 )}
-                {isOwner && (
+                {isSignup && isOwner && (
                   <>
                     <label>
                       Preferred suburb
@@ -563,47 +631,17 @@ function SignupScreen({
                 )}
                 <div className="privacy-reminder full">
                   {supabaseReady
-                    ? "Supabase Auth is connected. This creates a real auth user with role metadata for the prototype."
+                    ? "Supabase Auth is connected for this prototype."
                     : "Prototype mode: this creates a local demo session until Supabase config is active."}
                 </div>
                 {authStatus && <p className="save-message">{authStatus}</p>}
                 <button className="button" type="submit" disabled={authBusy}>
-                  {authBusy ? "Creating account..." : "Continue onboarding"}
+                  {authBusy ? "Please wait..." : isSignup ? "Create account" : "Sign in"}
                 </button>
+                <button className="ghost-button full" type="button" onClick={onHome}>Back to website</button>
               </form>
-            ) : (
-              <div className="onboarding-preview">
-                <div className="welcome-panel">
-                  <span className="status-badge">Welcome, {name || (isOwner ? "owner" : "agent")}</span>
-                  <h3>{isOwner ? "Your private listing journey" : "Your agent proposal journey"}</h3>
-                  <p>
-                    {isOwner
-                      ? "You will now enter the owner dashboard, create a listing, and review proposals from agents."
-                      : "You will now enter the agent dashboard, browse private listings, and submit your first proposal."}
-                  </p>
-                  {authStatus && <p className="auth-note">{authStatus}</p>}
-                </div>
-                <div className="onboarding-list">
-                  {steps.map(([title, text], index) => (
-                    <div key={title}>
-                      <span className="step-count">{index + 1}</span>
-                      <strong>{title}</strong>
-                      <p>{text}</p>
-                    </div>
-                  ))}
-                </div>
-                <div className="button-row">
-                  <button className="ghost-button" type="button" onClick={() => setStep("account")}>Back</button>
-                  <button className="button" type="button" onClick={onComplete}>
-                    {isOwner ? "Open owner dashboard" : "Open agent dashboard"}
-                  </button>
-                </div>
-              </div>
-            )}
-          </section>
-        </div>
-      </main>
-    </div>
+      </section>
+    </main>
   );
 }
 
@@ -943,19 +981,27 @@ function DashboardHeader({
   );
 }
 
-function OwnerDashboardScreen({ onHome, onAgent }: { onHome: () => void; onAgent: () => void }) {
+function OwnerDashboardScreen({
+  onHome,
+  onAgent,
+  startOnboarding = false
+}: {
+  onHome: () => void;
+  onAgent: () => void;
+  startOnboarding?: boolean;
+}) {
   return (
     <div className="dashboard-page">
       <DashboardHeader active="owner" onHome={onHome} onOwner={() => undefined} onAgent={onAgent} />
       <main className="dashboard-main">
-        <OwnerWorkspace />
+        <OwnerWorkspace startOnboarding={startOnboarding} />
       </main>
     </div>
   );
 }
 
-function AgentWorkspace() {
-  const [activeTab, setActiveTab] = React.useState<AgentTab>("feed");
+function AgentWorkspace({ startOnboarding = false }: { startOnboarding?: boolean }) {
+  const [activeTab, setActiveTab] = React.useState<AgentTab | "onboarding">(startOnboarding ? "onboarding" : "feed");
   const [selectedListingId, setSelectedListingId] = React.useState(privateListings[0].id);
   const [proposalSent, setProposalSent] = React.useState(false);
   const selectedListing = privateListings.find((listing) => listing.id === selectedListingId) ?? privateListings[0];
@@ -966,10 +1012,11 @@ function AgentWorkspace() {
         <div className="owner-header">
           <div>
             <p className="eyebrow">Real estate agent workspace</p>
-            <h2>Find private owner opportunities</h2>
+            <h2>{activeTab === "onboarding" ? "Set up your agent profile" : "Find private owner opportunities"}</h2>
             <p>
-              Browse anonymous suburb-level listings, choose where you are a strong fit, and submit a clear proposal
-              before any owner contact details are shared.
+              {activeTab === "onboarding"
+                ? "Add your agency details and focus suburbs so the feed can show the right private opportunities."
+                : "Browse anonymous suburb-level listings, choose where you are a strong fit, and submit a clear proposal before any owner contact details are shared."}
             </p>
           </div>
           <div className="owner-summary">
@@ -986,6 +1033,11 @@ function AgentWorkspace() {
         </div>
 
         <div className="owner-tabs" role="tablist" aria-label="Agent dashboard tabs">
+          {activeTab === "onboarding" && (
+            <button className="active" type="button">
+              Onboarding
+            </button>
+          )}
           <button className={activeTab === "feed" ? "active" : ""} onClick={() => setActiveTab("feed")} type="button">
             Private listings
           </button>
@@ -996,6 +1048,61 @@ function AgentWorkspace() {
             My pipeline
           </button>
         </div>
+
+        {activeTab === "onboarding" && (
+          <div className="agent-proposal-panel">
+            <div className="panel-copy">
+              <p className="eyebrow">First-time setup</p>
+              <h3>Build a credible profile before pitching owners</h3>
+              <p>
+                Owners should compare serious registered agents, so this setup captures the basics an owner would
+                expect before reviewing your proposal.
+              </p>
+              <div className="privacy-checklist">
+                <span><Icon name="briefcase" /> Agency and position</span>
+                <span><Icon name="map" /> Focus suburbs</span>
+                <span><Icon name="checklist" /> Proposal style</span>
+              </div>
+            </div>
+            <form
+              className="owner-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setActiveTab("feed");
+              }}
+            >
+              <label>
+                Agency
+                <input defaultValue="Northstar Realty" />
+              </label>
+              <label>
+                FFC number
+                <input defaultValue="FFC-2026-01928" />
+              </label>
+              <label>
+                Focus suburbs
+                <input defaultValue="Claremont, Newlands, Rondebosch" />
+              </label>
+              <label>
+                Specialty
+                <select defaultValue="Family homes">
+                  <option>Family homes</option>
+                  <option>Apartments</option>
+                  <option>Luxury homes</option>
+                  <option>Investment properties</option>
+                </select>
+              </label>
+              <label className="full">
+                Short profile intro
+                <textarea defaultValue="I help owners understand buyer demand before they commit to a public listing, with a focus on pricing accuracy and low-pressure strategy." />
+              </label>
+              <div className="privacy-reminder full">
+                Owners will see your proposal and profile before deciding whether to open safe chat or approve contact unlock.
+              </div>
+              <button className="button" type="submit">Continue to private listings</button>
+            </form>
+          </div>
+        )}
 
         {activeTab === "feed" && (
           <div className="agent-feed-layout">
@@ -1140,12 +1247,20 @@ function AgentWorkspace() {
   );
 }
 
-function AgentDashboardScreen({ onHome, onOwner }: { onHome: () => void; onOwner: () => void }) {
+function AgentDashboardScreen({
+  onHome,
+  onOwner,
+  startOnboarding = false
+}: {
+  onHome: () => void;
+  onOwner: () => void;
+  startOnboarding?: boolean;
+}) {
   return (
     <div className="dashboard-page">
       <DashboardHeader active="agent" onHome={onHome} onOwner={onOwner} onAgent={() => undefined} />
       <main className="dashboard-main">
-        <AgentWorkspace />
+        <AgentWorkspace startOnboarding={startOnboarding} />
       </main>
     </div>
   );
@@ -1153,27 +1268,88 @@ function AgentDashboardScreen({ onHome, onOwner }: { onHome: () => void; onOwner
 
 export function App() {
   const [view, setView] = React.useState<AppView>("home");
+  const [firstRunRole, setFirstRunRole] = React.useState<SignupRole | null>(null);
 
   if (view === "owner") {
-    return <OwnerDashboardScreen onHome={() => setView("home")} onAgent={() => setView("agent")} />;
+    return (
+      <OwnerDashboardScreen
+        startOnboarding={firstRunRole === "owner"}
+        onHome={() => setView("home")}
+        onAgent={() => setView("agent")}
+      />
+    );
   }
 
   if (view === "agent") {
-    return <AgentDashboardScreen onHome={() => setView("home")} onOwner={() => setView("owner")} />;
+    return (
+      <AgentDashboardScreen
+        startOnboarding={firstRunRole === "agent"}
+        onHome={() => setView("home")}
+        onOwner={() => setView("owner")}
+      />
+    );
   }
 
   if (view === "owner-signup") {
-    return <SignupScreen role="owner" onHome={() => setView("home")} onComplete={() => setView("owner")} />;
+    return (
+      <SignupScreen
+        role="owner"
+        mode="signup"
+        onHome={() => setView("home")}
+        onComplete={() => {
+          setFirstRunRole("owner");
+          setView("owner");
+        }}
+      />
+    );
   }
 
   if (view === "agent-signup") {
-    return <SignupScreen role="agent" onHome={() => setView("home")} onComplete={() => setView("agent")} />;
+    return (
+      <SignupScreen
+        role="agent"
+        mode="signup"
+        onHome={() => setView("home")}
+        onComplete={() => {
+          setFirstRunRole("agent");
+          setView("agent");
+        }}
+      />
+    );
+  }
+
+  if (view === "owner-login") {
+    return (
+      <SignupScreen
+        role="owner"
+        mode="login"
+        onHome={() => setView("home")}
+        onComplete={() => {
+          setFirstRunRole(null);
+          setView("owner");
+        }}
+      />
+    );
+  }
+
+  if (view === "agent-login") {
+    return (
+      <SignupScreen
+        role="agent"
+        mode="login"
+        onHome={() => setView("home")}
+        onComplete={() => {
+          setFirstRunRole(null);
+          setView("agent");
+        }}
+      />
+    );
   }
 
   return (
     <HomePage
-      onOwnerLogin={() => setView("owner")}
-      onAgentLogin={() => setView("agent")}
+      onOwnerLogin={() => setView("owner-login")}
+      onAgentLogin={() => setView("agent-login")}
       onOwnerSignup={() => setView("owner-signup")}
       onAgentSignup={() => setView("agent-signup")}
     />
