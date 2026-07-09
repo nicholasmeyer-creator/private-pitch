@@ -1,0 +1,11 @@
+node_modules
+.npm-vercel-cache
+.npm-cache
+.dev-dist
+.next
+.next-partial-local
+dist
+.git
+*.log
+homepage-preview.html
+vite-app

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="Suburban property silhouette">
+  <rect width="1200" height="900" fill="#2d6a4f"/>
+  <path d="M0 620C180 560 300 590 470 530c140-50 240-160 405-135 120 18 210 110 325 88v417H0Z" fill="#152028" opacity=".52"/>
+  <path d="M140 550h280v190H140z" fill="#f6f7f4" opacity=".82"/>
+  <path d="m105 550 175-145 175 145z" fill="#d4a72c" opacity=".9"/>
+  <path d="M515 510h330v230H515z" fill="#dfe8e1" opacity=".76"/>
+  <path d="m470 510 210-165 210 165z" fill="#9b4d35" opacity=".86"/>
+  <path d="M222 622h72v118h-72zm390-20h88v138h-88zm-330 5h68v54h-68zm470 8h58v58h-58z" fill="#152028" opacity=".7"/>
+  <circle cx="940" cy="250" r="70" fill="#d4a72c" opacity=".62"/>
+</svg>
