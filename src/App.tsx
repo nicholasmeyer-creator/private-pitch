@@ -190,23 +190,49 @@ function HomePage({ onLogin }: { onLogin: () => void }) {
         <section className="hero">
           <div className="hero-grid">
             <div>
-              <p className="eyebrow">Private property matching</p>
-              <h1>List privately, then let agents pitch for your instruction</h1>
+              <p className="eyebrow">For owners exploring a sale</p>
+              <h1>Choose an agent before giving away your details</h1>
               <p className="lead">
-                Property owners create an anonymous suburb-level listing. Agents search the map, submit proposals, and
-                the owner decides who is worth speaking to.
+                Put a private property brief in front of registered estate agents. They pitch for the opportunity, and
+                you decide who is worth speaking to.
               </p>
               <div className="button-row">
-                <button className="button" type="button" onClick={onLogin}>Open login</button>
-                <a className="ghost-button" href="#map-preview">See the map flow</a>
+                <button className="button" type="button" onClick={onLogin}>Create a private listing</button>
+                <a className="ghost-button" href="#how">How it works</a>
               </div>
               <div className="hero-note">
-                <div><strong>Suburb only</strong><span>No exact address or street pin at first.</span></div>
-                <div><strong>Owner choice</strong><span>Owners compare proposals before contact unlock.</span></div>
-                <div><strong>Map driven</strong><span>Agents search suburbs and see private opportunities.</span></div>
+                <div><strong>No exact address</strong><span>Agents see the area and property basics only.</span></div>
+                <div><strong>No public profile</strong><span>Your name and contact details stay hidden.</span></div>
+                <div><strong>No obligation</strong><span>Shortlist, decline, pause, or continue quietly.</span></div>
               </div>
             </div>
-            <MapPreview listings={initialListings} selectedSuburb="Claremont" compact />
+
+            <div className="market-preview" aria-label="Anonymous property listing preview">
+              <div className="preview-photo" role="img" aria-label="Modern residential property exterior" />
+              <div className="preview-card listing-preview-card">
+                <div className="preview-card-head">
+                  <span>Anonymous owner brief</span>
+                  <strong>Live</strong>
+                </div>
+                <h3>Family home in Claremont</h3>
+                <div className="preview-data">
+                  <span>4 bed</span>
+                  <span>3 bath</span>
+                  <span>+- 310 m2</span>
+                </div>
+                <div className="address-mask">Exact address hidden</div>
+              </div>
+              <div className="preview-card proposal-preview-card">
+                <div className="preview-card-head">
+                  <span>New proposal</span>
+                  <strong>2 min read</strong>
+                </div>
+                <p>
+                  I have recent buyer demand in the school belt and would suggest a private first round before open
+                  marketing.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
 
