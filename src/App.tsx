@@ -97,27 +97,6 @@ const privacyPoints = [
   }
 ];
 
-const agentPitches = [
-  {
-    icon: "briefcase" as const,
-    title: "What agents compete on",
-    quote: "Local track record, pricing view, likely buyer pool, launch plan, and service approach.",
-    label: "Not cold calls"
-  },
-  {
-    icon: "checklist" as const,
-    title: "What owners compare",
-    quote: "The quality of the proposal, how well the agent knows the area, and whether the fit feels right.",
-    label: "Not pressure"
-  },
-  {
-    icon: "userCheck" as const,
-    title: "When details unlock",
-    quote: "Only after the owner approves the request. Until then, the listing stays anonymous.",
-    label: "Owner controlled"
-  }
-];
-
 const propertyFaqs = [
   {
     question: "Do agents see my exact address?",
@@ -199,77 +178,10 @@ const ownerProposals = [
   }
 ];
 
-const privateListings = [
-  {
-    id: "claremont-family-home",
-    suburb: "Claremont",
-    type: "Family home",
-    size: "4 bed, 3 bath",
-    range: "R3.4m - R3.8m",
-    intent: "Quietly exploring a sale",
-    timing: "Next 3 months",
-    listedAgo: "Listed 27 minutes ago",
-    proposalActivity: "2 proposals received",
-    highlights: ["School belt", "Garden", "Double garage"],
-    ownerNote:
-      "Owner wants a no-pressure view from agents who understand family homes in the area. Exact address and contact details are hidden."
-  },
-  {
-    id: "waterkloof-townhouse",
-    suburb: "Waterkloof",
-    type: "Townhouse",
-    size: "3 bed, 2 bath",
-    range: "R2.7m - R3.0m",
-    intent: "Testing buyer interest",
-    timing: "Flexible",
-    listedAgo: "Listed 1 hour ago",
-    proposalActivity: "1 proposal received",
-    highlights: ["Secure estate", "Low maintenance", "Lock-up-and-go"],
-    ownerNote:
-      "Owner is comparing agent strategies before deciding whether to go live publicly. Only suburb-level details are available."
-  },
-  {
-    id: "sea-point-apartment",
-    suburb: "Sea Point",
-    type: "Apartment",
-    size: "2 bed, 2 bath",
-    range: "R4.1m - R4.6m",
-    intent: "Considering downsizing",
-    timing: "This year",
-    listedAgo: "Listed 2 days ago",
-    proposalActivity: "New listing",
-    highlights: ["Sea-facing block", "Balcony", "Secure parking"],
-    ownerNote:
-      "Owner wants a clear pricing view and a private launch plan before speaking directly to agents."
-  }
-];
-
-const agentPipeline = [
-  {
-    title: "Pitch sent",
-    listing: "Family home in Claremont",
-    status: "Owner reviewing",
-    detail: "Safe chat not opened yet."
-  },
-  {
-    title: "Shortlisted",
-    listing: "Townhouse in Waterkloof",
-    status: "Warm lead",
-    detail: "Owner may request a follow-up proposal."
-  },
-  {
-    title: "Unlock pending",
-    listing: "Apartment in Sea Point",
-    status: "Awaiting approval",
-    detail: "Credits deduct only if owner approves."
-  }
-];
-
 type OwnerTab = "create" | "listings" | "proposals";
-type AgentTab = "feed" | "proposal" | "pipeline";
-type SignupRole = "owner" | "agent";
+type SignupRole = "owner";
 type AuthMode = "signup" | "login";
-type AppView = "home" | "owner" | "agent" | "owner-signup" | "agent-signup" | "owner-login" | "agent-login";
+type AppView = "home" | "owner" | "owner-signup" | "owner-login";
 
 function OwnerWorkspace({ startOnboarding = false }: { startOnboarding?: boolean }) {
   const [activeTab, setActiveTab] = React.useState<OwnerTab | "onboarding">(startOnboarding ? "onboarding" : "create");
@@ -493,19 +405,16 @@ function OwnerWorkspace({ startOnboarding = false }: { startOnboarding?: boolean
 }
 
 function SignupScreen({
-  role,
   mode,
   onHome,
   onSwitchMode,
   onComplete
 }: {
-  role: SignupRole;
   mode: AuthMode;
   onHome: () => void;
   onSwitchMode: () => void;
   onComplete: () => void;
 }) {
-  const isOwner = role === "owner";
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -513,13 +422,9 @@ function SignupScreen({
   const [authBusy, setAuthBusy] = React.useState(false);
   const supabaseReady = hasSupabaseConfig() && supabase;
   const isSignup = mode === "signup";
-  const heading = isSignup
-    ? isOwner ? "Create your owner account" : "Create your agent account"
-    : isOwner ? "Owner login" : "Agent login";
+  const heading = isSignup ? "Create your owner account" : "Owner login";
   const supportingCopy = isSignup
-    ? isOwner
-      ? "List privately, compare agent proposals, and share your details only when you choose."
-      : "Browse private owner opportunities and pitch where your expertise is a strong fit."
+    ? "List privately, compare agent proposals, and share your details only when you choose."
     : "Sign in with your email to continue to your dashboard.";
 
   return (
@@ -530,9 +435,9 @@ function SignupScreen({
       </button>
       <section className="auth-card">
         <span className="auth-icon">
-          <Icon name={isOwner ? "home" : "briefcase"} />
+          <Icon name="home" />
         </span>
-        <p className="eyebrow">{isOwner ? "Property owner" : "Real estate agent"}</p>
+        <p className="eyebrow">Property owner</p>
         <h1>{heading}</h1>
         <p>{supportingCopy}</p>
               <form
@@ -549,8 +454,8 @@ function SignupScreen({
                           password,
                           options: {
                             data: {
-                              display_name: name || (isOwner ? "Property owner" : "Real estate agent"),
-                              role,
+                              display_name: name || "Property owner",
+                              role: "owner",
                               onboarding_complete: false
                             }
                           }
@@ -566,8 +471,8 @@ function SignupScreen({
                         password,
                         options: {
                           data: {
-                            display_name: name || (isOwner ? "Property owner" : "Real estate agent"),
-                            role,
+                            display_name: name || "Property owner",
+                            role: "owner",
                             onboarding_complete: false
                           }
                         }
@@ -595,7 +500,7 @@ function SignupScreen({
                     <input
                       value={name}
                       onChange={(event) => setName(event.target.value)}
-                      placeholder={isOwner ? "Sarah M." : "Lerato Mokoena"}
+                      placeholder="Sarah M."
                     />
                   </label>
                 )}
@@ -604,7 +509,7 @@ function SignupScreen({
                   <input
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    placeholder={isOwner ? "owner@example.com" : "agent@example.com"}
+                    placeholder="owner@example.com"
                     type="email"
                   />
                 </label>
@@ -617,19 +522,7 @@ function SignupScreen({
                     type="password"
                   />
                 </label>
-                {isSignup && !isOwner && (
-                  <>
-                    <label>
-                      Agency
-                      <input placeholder="Northstar Realty" />
-                    </label>
-                    <label>
-                      Focus suburbs
-                      <input placeholder="Claremont, Newlands, Rondebosch" />
-                    </label>
-                  </>
-                )}
-                {isSignup && isOwner && (
+                {isSignup && (
                   <>
                     <label>
                       Preferred suburb
@@ -669,33 +562,28 @@ function SignupScreen({
 
 function HomePage({
   onOwnerLogin,
-  onAgentLogin,
-  onOwnerSignup,
-  onAgentSignup
+  onOwnerSignup
 }: {
   onOwnerLogin: () => void;
-  onAgentLogin: () => void;
   onOwnerSignup: () => void;
-  onAgentSignup: () => void;
 }) {
   return (
     <div className="app-root">
       <header className="site-header">
         <div className="header-inner">
           <a className="brand" href="#top">
-            <span className="brand-mark">C</span>
+            <span className="brand-mark">P</span>
             <span>Private Pitch</span>
           </a>
           <nav aria-label="Main navigation">
             <a href="#about">About</a>
             <a href="#how">How it works</a>
             <a href="#privacy">Privacy</a>
-            <a href="#agents">For agents</a>
             <a href="#signup">Sign up</a>
           </nav>
           <div className="header-actions">
             <button className="ghost-button" type="button" onClick={onOwnerLogin}>Owner login</button>
-            <button className="button" type="button" onClick={onAgentLogin}>Agent login</button>
+            <button className="button" type="button" onClick={onOwnerSignup}>Create listing</button>
           </div>
         </div>
       </header>
@@ -736,7 +624,7 @@ function HomePage({
                 </div>
                 <div className="address-mask">Exact address hidden</div>
               </div>
-              <div className="preview-card agent-preview-card">
+              <div className="preview-card proposal-preview-card">
                 <div className="preview-card-head">
                   <span>New proposal</span>
                   <strong>2 min read</strong>
@@ -838,37 +726,14 @@ function HomePage({
           </div>
         </section>
 
-        <section id="agents" className="white-band">
-          <div className="wrap">
-            <div className="section-intro">
-              <p className="eyebrow">For agents</p>
-              <h2>A better way to meet serious owners</h2>
-              <p>
-                Agents do not get a list of phone numbers. They get suburb-level opportunities and need to earn the
-                introduction with a clear, relevant proposal.
-              </p>
-            </div>
-            <div className="three-grid">
-              {agentPitches.map((pitch) => (
-                <article className="card agent-card" key={pitch.title}>
-                  <Icon name={pitch.icon} className="card-icon" />
-                  <h3>{pitch.title}</h3>
-                  <p>{pitch.quote}</p>
-                  <strong>{pitch.label}</strong>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
         <section id="signup" className="signup-section">
           <div className="wrap">
             <div className="section-intro">
               <p className="eyebrow gold-text">Start here</p>
-              <h2>One platform, two very different dashboards</h2>
-              <p>Choose the right account type, complete a short onboarding flow, then enter the matching dashboard.</p>
+              <h2>Create your private owner account</h2>
+              <p>Complete a short onboarding flow, then create your first anonymous property listing.</p>
             </div>
-            <div className="signup-grid">
+            <div className="signup-grid owner-only">
               <article className="signup-card">
                 <div className="signup-heading">
                   <Icon name="home" />
@@ -881,19 +746,6 @@ function HomePage({
                   <li>Choose which agents can contact you</li>
                 </ul>
                 <button className="button gold" type="button" onClick={onOwnerSignup}>Sign up as property owner</button>
-              </article>
-              <article className="signup-card">
-                <div className="signup-heading">
-                  <Icon name="users" />
-                  <h3>Real estate agent</h3>
-                </div>
-                <p>Browse anonymous opportunities and pitch owners with a professional proposal.</p>
-                <ul>
-                  <li>Find opportunities in selected suburbs</li>
-                  <li>Compete with focused, high-value pitches</li>
-                  <li>Unlock contact only after owner approval</li>
-                </ul>
-                <button className="button gold" type="button" onClick={onAgentSignup}>Sign up as real estate agent</button>
               </article>
             </div>
           </div>
@@ -912,7 +764,7 @@ function HomePage({
           </div>
         </section>
 
-        <section>
+        <section id="faq">
           <div className="wrap">
             <div className="section-intro">
               <p className="eyebrow">Property FAQ</p>
@@ -937,29 +789,38 @@ function HomePage({
       </main>
 
       <footer>
-        <div className="footer-grid">
-          <div>
-            <h3>Private Pitch</h3>
-            <p>A private marketplace where property owners compare agent pitches before sharing contact details.</p>
+        <div className="footer-inner">
+          <div className="footer-brand-block">
+            <a className="brand" href="#top">
+              <span className="brand-mark">P</span>
+              <span>Private Pitch</span>
+            </a>
+            <p>Private property listing for owners who want to compare agent proposals before sharing contact details.</p>
           </div>
-          <div>
-            <h4>Platform</h4>
-            <a href="#about">About</a>
-            <a href="#how">How it works</a>
-            <a href="#privacy">Privacy</a>
+          <div className="footer-links">
+            <div>
+              <h4>Platform</h4>
+              <a href="#about">About</a>
+              <a href="#how">How it works</a>
+              <a href="#privacy">Privacy</a>
+            </div>
+            <div>
+              <h4>Owners</h4>
+              <a href="#signup">Create account</a>
+              <a href="#login">Owner login</a>
+              <a href="#top">Private listing</a>
+            </div>
+            <div>
+              <h4>Privacy</h4>
+              <a href="#privacy">Hidden details</a>
+              <a href="#how">Owner approval</a>
+              <a href="#faq">FAQ</a>
+            </div>
           </div>
-          <div>
-            <h4>Accounts</h4>
-            <a href="#signup">Property owners</a>
-            <a href="#signup">Real estate agents</a>
-            <a href="#login">Login</a>
-          </div>
-          <div>
-            <h4>Next steps</h4>
-            <a href="#signup">Connect sign-up</a>
-            <a href="#agents">Agent pitch flow</a>
-            <a href="#privacy">Contact unlock</a>
-          </div>
+        </div>
+        <div className="footer-bottom">
+          <span>© 2026 Private Pitch. All rights reserved.</span>
+          <span>Built for private property owner introductions.</span>
         </div>
       </footer>
     </div>
@@ -968,32 +829,22 @@ function HomePage({
 
 function DashboardHeader({
   onHome,
-  onOwner,
-  onAgent,
-  active
+  onOwner
 }: {
   onHome: () => void;
   onOwner: () => void;
-  onAgent: () => void;
-  active: "owner" | "agent";
 }) {
   return (
     <header className="site-header">
       <div className="header-inner">
         <button className="brand brand-button" type="button" onClick={onHome}>
-          <span className="brand-mark">C</span>
+          <span className="brand-mark">P</span>
           <span>Private Pitch</span>
         </button>
         <nav aria-label="App navigation">
-          {active === "owner" ? (
-            <button className="active-nav" type="button" onClick={onOwner}>
-              Owner dashboard
-            </button>
-          ) : (
-            <button className="active-nav" type="button" onClick={onAgent}>
-              Agent dashboard
-            </button>
-          )}
+          <button className="active-nav" type="button" onClick={onOwner}>
+            Owner dashboard
+          </button>
         </nav>
         <div className="header-actions">
           <button className="ghost-button" type="button" onClick={onHome}>Back to website</button>
@@ -1005,284 +856,16 @@ function DashboardHeader({
 
 function OwnerDashboardScreen({
   onHome,
-  onAgent,
   startOnboarding = false
 }: {
   onHome: () => void;
-  onAgent: () => void;
   startOnboarding?: boolean;
 }) {
   return (
     <div className="dashboard-page">
-      <DashboardHeader active="owner" onHome={onHome} onOwner={() => undefined} onAgent={onAgent} />
+      <DashboardHeader onHome={onHome} onOwner={() => undefined} />
       <main className="dashboard-main">
         <OwnerWorkspace startOnboarding={startOnboarding} />
-      </main>
-    </div>
-  );
-}
-
-function AgentWorkspace({ startOnboarding = false }: { startOnboarding?: boolean }) {
-  const [activeTab, setActiveTab] = React.useState<AgentTab | "onboarding">(startOnboarding ? "onboarding" : "feed");
-  const [selectedListingId, setSelectedListingId] = React.useState(privateListings[0].id);
-  const [proposalSent, setProposalSent] = React.useState(false);
-  const selectedListing = privateListings.find((listing) => listing.id === selectedListingId) ?? privateListings[0];
-
-  return (
-    <section className="agent-dashboard">
-      <div className="owner-shell">
-        <div className="owner-header">
-          <div>
-            <p className="eyebrow">Real estate agent workspace</p>
-            <h2>{activeTab === "onboarding" ? "Set up your agent profile" : "Find private owner opportunities"}</h2>
-            <p>
-              {activeTab === "onboarding"
-                ? "Add your agency details and focus suburbs so the feed can show the right private opportunities."
-                : "Browse anonymous suburb-level listings, choose where you are a strong fit, and submit a clear proposal before any owner contact details are shared."}
-            </p>
-          </div>
-          <div className="owner-summary">
-            <span className="summary-label">Agent account</span>
-            <strong>12</strong>
-            <span>proposal credits</span>
-          </div>
-        </div>
-
-        <div className="agent-stat-strip" aria-label="Agent dashboard summary">
-          <div><strong>8</strong><span>Private listings matching your suburbs</span></div>
-          <div><strong>3</strong><span>Active proposals in review</span></div>
-          <div><strong>0</strong><span>Contact unlocks billed today</span></div>
-        </div>
-
-        <div className="owner-tabs" role="tablist" aria-label="Agent dashboard tabs">
-          {activeTab === "onboarding" && (
-            <button className="active" type="button">
-              Onboarding
-            </button>
-          )}
-          <button className={activeTab === "feed" ? "active" : ""} onClick={() => setActiveTab("feed")} type="button">
-            Private listings
-          </button>
-          <button className={activeTab === "proposal" ? "active" : ""} onClick={() => setActiveTab("proposal")} type="button">
-            Submit proposal
-          </button>
-          <button className={activeTab === "pipeline" ? "active" : ""} onClick={() => setActiveTab("pipeline")} type="button">
-            My pipeline
-          </button>
-        </div>
-
-        {activeTab === "onboarding" && (
-          <div className="agent-proposal-panel">
-            <div className="panel-copy">
-              <p className="eyebrow">First-time setup</p>
-              <h3>Build a credible profile before pitching owners</h3>
-              <p>
-                Owners should compare serious registered agents, so this setup captures the basics an owner would
-                expect before reviewing your proposal.
-              </p>
-              <div className="privacy-checklist">
-                <span><Icon name="briefcase" /> Agency and position</span>
-                <span><Icon name="map" /> Focus suburbs</span>
-                <span><Icon name="checklist" /> Proposal style</span>
-              </div>
-            </div>
-            <form
-              className="owner-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setActiveTab("feed");
-              }}
-            >
-              <label>
-                Agency
-                <input placeholder="Northstar Realty" />
-              </label>
-              <label>
-                FFC number
-                <input placeholder="FFC-2026-01928" />
-              </label>
-              <label>
-                Focus suburbs
-                <input placeholder="Claremont, Newlands, Rondebosch" />
-              </label>
-              <label>
-                Specialty
-                <select defaultValue="Family homes">
-                  <option>Family homes</option>
-                  <option>Apartments</option>
-                  <option>Luxury homes</option>
-                  <option>Investment properties</option>
-                </select>
-              </label>
-              <label className="full">
-                Short profile intro
-                <textarea placeholder="I help owners understand buyer demand before they commit to a public listing, with a focus on pricing accuracy and low-pressure strategy." />
-              </label>
-              <div className="privacy-reminder full">
-                Owners will see your proposal and profile before deciding whether to open safe chat or approve contact unlock.
-              </div>
-              <button className="button" type="submit">Continue to private listings</button>
-            </form>
-          </div>
-        )}
-
-        {activeTab === "feed" && (
-          <div className="agent-feed-layout">
-            <div className="private-listing-stack">
-              {privateListings.map((listing) => (
-                <button
-                  className={`private-listing-card ${selectedListing.id === listing.id ? "selected" : ""}`}
-                  key={listing.id}
-                  onClick={() => {
-                    setSelectedListingId(listing.id);
-                    setProposalSent(false);
-                  }}
-                  type="button"
-                >
-                  <span className="status-badge">{listing.intent}</span>
-                  <h3>{listing.type} in {listing.suburb}</h3>
-                  <p>{listing.size} · {listing.range}</p>
-                  <div className="listing-meta">
-                    <span>{listing.timing}</span>
-                    <span>{listing.listedAgo}</span>
-                    <span>{listing.proposalActivity}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            <article className="agent-detail-panel">
-              <div className="proposal-head">
-                <div>
-                  <span className="status-badge">Anonymous listing</span>
-                  <h3>{selectedListing.type} in {selectedListing.suburb}</h3>
-                  <p>{selectedListing.ownerNote}</p>
-                </div>
-                <span className="lock-chip"><Icon name="lock" /> Contact hidden</span>
-              </div>
-              <div className="highlight-row">
-                {selectedListing.highlights.map((highlight) => (
-                  <span key={highlight}>{highlight}</span>
-                ))}
-              </div>
-              <div className="agent-detail-grid">
-                <div><strong>Price range</strong><span>{selectedListing.range}</span></div>
-                <div><strong>Seller timing</strong><span>{selectedListing.timing}</span></div>
-                <div><strong>Listed</strong><span>{selectedListing.listedAgo}</span></div>
-                <div><strong>Proposal activity</strong><span>{selectedListing.proposalActivity}</span></div>
-              </div>
-              <div className="privacy-reminder">
-                Hidden before unlock: owner name, phone, email, exact address, street number, and map pin.
-              </div>
-              <button className="button" type="button" onClick={() => setActiveTab("proposal")}>
-                Build proposal for this listing
-              </button>
-            </article>
-          </div>
-        )}
-
-        {activeTab === "proposal" && (
-          <div className="agent-proposal-panel">
-            <div className="panel-copy">
-              <p className="eyebrow">Proposal builder</p>
-              <h3>Show the owner why you are the right agent</h3>
-              <p>
-                Keep the pitch specific to the suburb, likely buyer pool, pricing strategy, and what you would do first.
-                Direct phone numbers or emails should stay out of the proposal until unlock approval.
-              </p>
-              <div className="privacy-checklist">
-                <span><Icon name="map" /> Suburb-level opportunity</span>
-                <span><Icon name="message" /> Pitch inside the platform</span>
-                <span><Icon name="lock" /> Unlock after owner approval</span>
-              </div>
-            </div>
-            <form
-              className="owner-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setProposalSent(true);
-              }}
-            >
-              <label>
-                Selected listing
-                <select value={selectedListingId} onChange={(event) => setSelectedListingId(event.target.value)}>
-                  {privateListings.map((listing) => (
-                    <option value={listing.id} key={listing.id}>
-                      {listing.type} in {listing.suburb}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Positioning
-                <input placeholder="Local family-home specialist" />
-              </label>
-              <label className="full">
-                Your proposal
-                <textarea placeholder="I know this suburb well and would start with a quiet buyer-match strategy before recommending whether to launch publicly. I can share recent buyer feedback, a pricing view, and a clear first-week plan." />
-              </label>
-              <label>
-                Estimated selling strategy
-                <select defaultValue="Private buyer match first">
-                  <option>Private buyer match first</option>
-                  <option>Public launch campaign</option>
-                  <option>Database-only preview</option>
-                  <option>Auction strategy</option>
-                </select>
-              </label>
-              <label>
-                Proposal credit
-                <input placeholder="1 credit reserved" />
-              </label>
-              <div className="privacy-reminder full">
-                Contact details are blocked in proposals and chat until the owner approves an unlock request.
-              </div>
-              <button className="button" type="submit">Submit proposal</button>
-              {proposalSent && <p className="save-message">Demo proposal submitted. It now appears in your pipeline.</p>}
-            </form>
-          </div>
-        )}
-
-        {activeTab === "pipeline" && (
-          <div className="proposal-stack">
-            {agentPipeline.map((item) => (
-              <article className="proposal-card" key={`${item.title}-${item.listing}`}>
-                <div className="proposal-head">
-                  <div>
-                    <span className="status-badge">{item.status}</span>
-                    <h3>{item.title}</h3>
-                    <p>{item.listing}</p>
-                  </div>
-                  <button type="button">View</button>
-                </div>
-                <p>{item.detail}</p>
-                <div className="proposal-actions">
-                  <button className="button" type="button">Open proposal</button>
-                  <button type="button">Request unlock</button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function AgentDashboardScreen({
-  onHome,
-  onOwner,
-  startOnboarding = false
-}: {
-  onHome: () => void;
-  onOwner: () => void;
-  startOnboarding?: boolean;
-}) {
-  return (
-    <div className="dashboard-page">
-      <DashboardHeader active="agent" onHome={onHome} onOwner={onOwner} onAgent={() => undefined} />
-      <main className="dashboard-main">
-        <AgentWorkspace startOnboarding={startOnboarding} />
       </main>
     </div>
   );
@@ -1297,17 +880,6 @@ export function App() {
       <OwnerDashboardScreen
         startOnboarding={firstRunRole === "owner"}
         onHome={() => setView("home")}
-        onAgent={() => setView("agent")}
-      />
-    );
-  }
-
-  if (view === "agent") {
-    return (
-      <AgentDashboardScreen
-        startOnboarding={firstRunRole === "agent"}
-        onHome={() => setView("home")}
-        onOwner={() => setView("owner")}
       />
     );
   }
@@ -1315,7 +887,6 @@ export function App() {
   if (view === "owner-signup") {
     return (
       <SignupScreen
-        role="owner"
         mode="signup"
         onHome={() => setView("home")}
         onSwitchMode={() => setView("owner-login")}
@@ -1327,25 +898,9 @@ export function App() {
     );
   }
 
-  if (view === "agent-signup") {
-    return (
-      <SignupScreen
-        role="agent"
-        mode="signup"
-        onHome={() => setView("home")}
-        onSwitchMode={() => setView("agent-login")}
-        onComplete={() => {
-          setFirstRunRole("agent");
-          setView("agent");
-        }}
-      />
-    );
-  }
-
   if (view === "owner-login") {
     return (
       <SignupScreen
-        role="owner"
         mode="login"
         onHome={() => setView("home")}
         onSwitchMode={() => setView("owner-signup")}
@@ -1357,27 +912,10 @@ export function App() {
     );
   }
 
-  if (view === "agent-login") {
-    return (
-      <SignupScreen
-        role="agent"
-        mode="login"
-        onHome={() => setView("home")}
-        onSwitchMode={() => setView("agent-signup")}
-        onComplete={() => {
-          setFirstRunRole(null);
-          setView("agent");
-        }}
-      />
-    );
-  }
-
   return (
     <HomePage
       onOwnerLogin={() => setView("owner-login")}
-      onAgentLogin={() => setView("agent-login")}
       onOwnerSignup={() => setView("owner-signup")}
-      onAgentSignup={() => setView("agent-signup")}
     />
   );
 }

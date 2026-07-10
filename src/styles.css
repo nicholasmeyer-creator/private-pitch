@@ -267,7 +267,7 @@ nav button.active-nav {
   bottom: 84px;
 }
 
-.agent-preview-card {
+.proposal-preview-card {
   right: 18px;
   bottom: 0;
 }
@@ -397,6 +397,11 @@ section {
 .split,
 .signup-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.signup-grid.owner-only {
+  grid-template-columns: minmax(0, 640px);
+  justify-content: center;
 }
 
 .three-grid {
@@ -606,23 +611,6 @@ section {
   margin-bottom: 0;
   font-size: 13px;
   line-height: 1.5;
-}
-
-.agent-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-height: 190px;
-}
-
-.agent-card .card-icon {
-  margin-bottom: 18px;
-}
-
-.agent-card strong {
-  margin-top: auto;
-  padding-top: 18px;
-  color: var(--fern);
 }
 
 .signup-section {
@@ -1217,177 +1205,46 @@ section {
   margin-top: 12px;
 }
 
-.agent-dashboard {
-  padding-top: 26px;
-}
-
-.agent-stat-strip {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1px;
-  overflow: hidden;
-  border: 1px solid rgba(36, 92, 69, 0.14);
-  border-radius: 8px;
-  background: rgba(36, 92, 69, 0.14);
-  box-shadow: 0 22px 50px rgba(17, 24, 22, 0.06);
-  margin-bottom: 18px;
-}
-
-.agent-stat-strip div {
-  background: rgba(255, 255, 255, 0.84);
-  padding: 18px;
-}
-
-.agent-stat-strip strong,
-.agent-stat-strip span {
-  display: block;
-}
-
-.agent-stat-strip strong {
-  margin-bottom: 4px;
-  font-size: 26px;
-  line-height: 1;
-}
-
-.agent-stat-strip span {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.agent-feed-layout,
-.agent-proposal-panel {
-  display: grid;
-  grid-template-columns: minmax(280px, 0.75fr) minmax(0, 1.25fr);
-  gap: 14px;
-  align-items: start;
-}
-
-.private-listing-stack {
-  display: grid;
-  gap: 10px;
-}
-
-.private-listing-card {
-  width: 100%;
-  border: 1px solid rgba(36, 92, 69, 0.12);
-  border-radius: 8px;
-  background: white;
-  box-shadow: 0 16px 36px rgba(17, 24, 22, 0.05);
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-  padding: 17px;
-  text-align: left;
-}
-
-.private-listing-card:hover,
-.private-listing-card.selected {
-  border-color: rgba(36, 92, 69, 0.42);
-  box-shadow: 0 22px 48px rgba(17, 24, 22, 0.09);
-}
-
-.private-listing-card h3 {
-  margin: 10px 0 5px;
-}
-
-.listing-meta,
-.highlight-row,
-.agent-detail-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.listing-meta {
-  margin-top: 12px;
-}
-
-.listing-meta span,
-.highlight-row span,
-.lock-chip {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  background: var(--fern-soft);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 800;
-  padding: 6px 9px;
-}
-
-.agent-detail-panel,
-.agent-proposal-panel {
-  border: 1px solid rgba(36, 92, 69, 0.12);
-  border-radius: 8px;
-  background: white;
-  box-shadow: 0 28px 70px rgba(17, 24, 22, 0.08);
-}
-
-.agent-detail-panel {
-  display: grid;
-  gap: 16px;
-  padding: 22px;
-}
-
-.agent-proposal-panel {
-  overflow: hidden;
-  gap: 0;
-}
-
-.lock-chip {
-  flex: 0 0 auto;
-  gap: 7px;
-  background: #f0ebe0;
-}
-
-.lock-chip svg {
-  width: 16px;
-  height: 16px;
-}
-
-.agent-detail-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--line);
-}
-
-.agent-detail-grid div {
-  background: #fbfaf6;
-  padding: 13px;
-}
-
-.agent-detail-grid strong,
-.agent-detail-grid span {
-  display: block;
-}
-
-.agent-detail-grid strong {
-  margin-bottom: 5px;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.agent-detail-grid span {
-  color: var(--muted);
-}
-
 footer {
   background: var(--ink);
   color: white;
-  padding: 36px 0;
+  padding: 42px 0 0;
 }
 
-.footer-grid {
+.footer-inner {
   width: min(1160px, calc(100% - 32px));
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1.4fr repeat(3, 1fr);
-  gap: 22px;
+  grid-template-columns: minmax(280px, 1.25fr) minmax(0, 1.75fr);
+  gap: 48px;
+  padding-bottom: 34px;
+}
+
+.footer-brand-block {
+  max-width: 430px;
+}
+
+.footer-brand-block .brand {
+  margin-bottom: 14px;
+  color: white;
+}
+
+.footer-brand-block p {
+  max-width: 390px;
+  margin-bottom: 0;
+}
+
+.footer-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+}
+
+footer h4 {
+  margin: 0 0 12px;
+  color: white;
+  font-size: 13px;
+  letter-spacing: 0.02em;
 }
 
 footer p,
@@ -1397,8 +1254,25 @@ footer a {
 
 footer a {
   display: block;
-  margin-bottom: 10px;
+  margin-bottom: 9px;
   text-decoration: none;
+}
+
+footer a:hover {
+  color: white;
+}
+
+.footer-bottom {
+  width: min(1160px, calc(100% - 32px));
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 18px 0 20px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
 }
 
 @media (max-width: 980px) {
@@ -1418,16 +1292,22 @@ footer a {
   .split,
   .three-grid,
   .signup-grid,
-  .footer-grid,
+  .footer-inner,
+  .footer-links,
   .owner-panel,
   .onboarding-strip,
   .owner-listing-card,
-  .agent-feed-layout,
-  .agent-proposal-panel,
-  .agent-stat-strip,
-  .agent-detail-grid,
   .auth-form {
     grid-template-columns: 1fr;
+  }
+
+  .footer-inner {
+    gap: 28px;
+  }
+
+  .footer-bottom {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .hero-note {
