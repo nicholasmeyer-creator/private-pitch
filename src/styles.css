@@ -1633,7 +1633,8 @@ footer a:hover {
   position: relative;
   min-height: 620px;
   overflow: hidden;
-  background: #dcebf0;
+  background: #c9dbe4;
+  user-select: none;
 }
 
 .pp-map.compact {
@@ -1674,48 +1675,19 @@ footer a:hover {
   height: 17px;
 }
 
-.pp-map svg {
+.pp-tile-stage {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: hidden;
 }
 
-.map-water {
-  fill: #c9e1e9;
-}
-
-.map-land {
-  fill: #eef3ef;
-}
-
-.map-road {
-  fill: none;
-  stroke: rgba(125, 151, 158, 0.36);
-  stroke-linecap: round;
-  stroke-width: 6;
-}
-
-.map-road.secondary {
-  stroke-width: 3;
-}
-
-.suburb {
-  fill: rgba(255, 255, 255, 0.44);
-  stroke: rgba(36, 92, 69, 0.24);
-  stroke-width: 2;
-}
-
-.suburb.active {
-  fill: rgba(181, 139, 53, 0.24);
-  stroke: rgba(181, 139, 53, 0.82);
-  stroke-width: 3;
-}
-
-.pp-map text {
-  fill: rgba(17, 24, 22, 0.54);
-  font-size: 18px;
-  font-weight: 800;
+.pp-map-tile {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  max-width: none;
   pointer-events: none;
 }
 
@@ -1747,6 +1719,52 @@ footer a:hover {
 .pp-pin.selected,
 .pp-pin:hover {
   background: #d97728;
+}
+
+.pp-zoom-controls {
+  position: absolute;
+  right: 16px;
+  bottom: 48px;
+  z-index: 5;
+  display: grid;
+  overflow: hidden;
+  border: 1px solid rgba(17, 24, 22, 0.16);
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 12px 26px rgba(17, 24, 22, 0.18);
+}
+
+.pp-zoom-controls button {
+  width: 42px;
+  height: 40px;
+  border: 0;
+  background: white;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.pp-zoom-controls button + button {
+  border-top: 1px solid var(--line);
+}
+
+.pp-zoom-controls button:hover {
+  background: var(--fern-soft);
+}
+
+.pp-map-attribution {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  z-index: 4;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.84);
+  color: rgba(17, 24, 22, 0.7);
+  font-size: 11px;
+  padding: 4px 6px;
 }
 
 .pp-map-side {

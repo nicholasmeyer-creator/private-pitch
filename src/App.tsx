@@ -11,10 +11,7 @@ type IconName = "briefcase" | "home" | "lock" | "map" | "message" | "search" | "
 
 type Suburb = {
   name: string;
-  labelX: number;
-  labelY: number;
-  points: string;
-  center: { x: number; y: number };
+  center: { lat: number; lng: number };
 };
 
 type Listing = {
@@ -26,8 +23,8 @@ type Listing = {
   timing: string;
   note: string;
   listedAgo: string;
-  x: number;
-  y: number;
+  lat: number;
+  lng: number;
 };
 
 type Proposal = {
@@ -66,12 +63,12 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
 }
 
 const suburbs: Suburb[] = [
-  { name: "Claremont", labelX: 276, labelY: 292, points: "210,214 346,196 392,282 354,392 218,378 162,290", center: { x: 282, y: 292 } },
-  { name: "Newlands", labelX: 246, labelY: 154, points: "176,82 324,66 382,172 346,196 210,214 142,148", center: { x: 254, y: 148 } },
-  { name: "Rondebosch", labelX: 452, labelY: 232, points: "382,172 540,126 636,236 560,340 392,282", center: { x: 492, y: 230 } },
-  { name: "Sea Point", labelX: 668, labelY: 122, points: "596,58 780,74 836,174 724,228 636,236 540,126", center: { x: 690, y: 152 } },
-  { name: "Waterkloof", labelX: 566, labelY: 426, points: "392,282 560,340 712,326 792,454 640,514 462,486 354,392", center: { x: 570, y: 410 } },
-  { name: "Stellenbosch", labelX: 220, labelY: 476, points: "94,356 218,378 354,392 462,486 338,538 146,520 70,446", center: { x: 238, y: 452 } }
+  { name: "Claremont", center: { lat: -33.9822, lng: 18.4656 } },
+  { name: "Newlands", center: { lat: -33.9704, lng: 18.4495 } },
+  { name: "Rondebosch", center: { lat: -33.9635, lng: 18.4764 } },
+  { name: "Sea Point", center: { lat: -33.9185, lng: 18.3890 } },
+  { name: "Waterkloof", center: { lat: -25.7834, lng: 28.2380 } },
+  { name: "Stellenbosch", center: { lat: -33.9321, lng: 18.8602 } }
 ];
 
 const initialListings: Listing[] = [
@@ -84,8 +81,8 @@ const initialListings: Listing[] = [
     timing: "Next 3 months",
     note: "Owner wants local agent proposals before sharing contact details.",
     listedAgo: "27 minutes ago",
-    x: 292,
-    y: 284
+    lat: -33.9814,
+    lng: 18.4628
   },
   {
     id: "sea-point-apartment",
@@ -96,8 +93,8 @@ const initialListings: Listing[] = [
     timing: "This year",
     note: "Owner is comparing a private launch strategy and buyer demand.",
     listedAgo: "2 hours ago",
-    x: 704,
-    y: 162
+    lat: -33.9176,
+    lng: 18.3918
   },
   {
     id: "waterkloof-townhouse",
@@ -108,8 +105,8 @@ const initialListings: Listing[] = [
     timing: "Flexible",
     note: "Owner wants a low-pressure market read from registered agents.",
     listedAgo: "2 days ago",
-    x: 574,
-    y: 418
+    lat: -25.7853,
+    lng: 28.2412
   }
 ];
 
@@ -147,14 +144,39 @@ function findSuburb(name: string) {
 function pinForSuburb(suburbName: string, index: number) {
   const suburb = findSuburb(suburbName);
   const seed = suburb.name.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0) + index * 37;
+  const latOffset = (((seed * 5) % 90) - 45) / 10000;
+  const lngOffset = (((seed * 7) % 110) - 55) / 10000;
   return {
-    x: suburb.center.x + ((seed % 53) - 26),
-    y: suburb.center.y + (((seed * 7) % 45) - 22)
+    lat: suburb.center.lat + latOffset,
+    lng: suburb.center.lng + lngOffset
   };
 }
 
 function listingsForSuburb(listings: Listing[], suburbName: string) {
   return listings.filter((listing) => listing.suburb.toLowerCase().includes(suburbName.toLowerCase()));
+}
+
+const tileSize = 256;
+
+function lonToTileX(lng: number, zoom: number) {
+  return ((lng + 180) / 360) * 2 ** zoom;
+}
+
+function latToTileY(lat: number, zoom: number) {
+  const radians = (lat * Math.PI) / 180;
+  return ((1 - Math.log(Math.tan(radians) + 1 / Math.cos(radians)) / Math.PI) / 2) * 2 ** zoom;
+}
+
+function listingPixelPosition(listing: Listing, center: { lat: number; lng: number }, zoom: number, width: number, height: number) {
+  const centerX = lonToTileX(center.lng, zoom) * tileSize;
+  const centerY = latToTileY(center.lat, zoom) * tileSize;
+  const pointX = lonToTileX(listing.lng, zoom) * tileSize;
+  const pointY = latToTileY(listing.lat, zoom) * tileSize;
+
+  return {
+    left: pointX - centerX + width / 2,
+    top: pointY - centerY + height / 2
+  };
 }
 
 function BrandButton({ onClick }: { onClick: () => void }) {
@@ -417,7 +439,7 @@ function OwnerDashboard({
 }: {
   listings: Listing[];
   proposals: Proposal[];
-  onAddListing: (listing: Omit<Listing, "id" | "x" | "y" | "listedAgo">) => void;
+  onAddListing: (listing: Omit<Listing, "id" | "lat" | "lng" | "listedAgo">) => void;
   onHome: () => void;
 }) {
   const [tab, setTab] = React.useState<OwnerTab>("create");
@@ -451,7 +473,7 @@ function CreateListingPanel({
   onAddListing,
   onOpenMap
 }: {
-  onAddListing: (listing: Omit<Listing, "id" | "x" | "y" | "listedAgo">) => void;
+  onAddListing: (listing: Omit<Listing, "id" | "lat" | "lng" | "listedAgo">) => void;
   onOpenMap: () => void;
 }) {
   const [suburb, setSuburb] = React.useState("Claremont");
@@ -659,38 +681,73 @@ function MapPreview({
   onSelect?: (id: string) => void;
   compact?: boolean;
 }) {
+  const [zoom, setZoom] = React.useState(compact ? 10 : 12);
+  const center = findSuburb(selectedSuburb).center;
+  const mapWidth = 900;
+  const mapHeight = compact ? 520 : 620;
+  const centerTileX = lonToTileX(center.lng, zoom);
+  const centerTileY = latToTileY(center.lat, zoom);
+  const centerPixelX = centerTileX * tileSize;
+  const centerPixelY = centerTileY * tileSize;
+  const startTileX = Math.floor((centerPixelX - mapWidth / 2) / tileSize);
+  const endTileX = Math.floor((centerPixelX + mapWidth / 2) / tileSize);
+  const startTileY = Math.floor((centerPixelY - mapHeight / 2) / tileSize);
+  const endTileY = Math.floor((centerPixelY + mapHeight / 2) / tileSize);
+  const tiles = [];
+
+  for (let x = startTileX; x <= endTileX; x += 1) {
+    for (let y = startTileY; y <= endTileY; y += 1) {
+      tiles.push({
+        key: `${zoom}-${x}-${y}`,
+        src: `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`,
+        left: x * tileSize - (centerPixelX - mapWidth / 2),
+        top: y * tileSize - (centerPixelY - mapHeight / 2)
+      });
+    }
+  }
+
   return (
     <div className={`pp-map ${compact ? "compact" : ""}`}>
       <div className="pp-map-toolbar">
         <span><Icon name="map" /> {selectedSuburb}</span>
         <span>{listings.length} private {listings.length === 1 ? "pin" : "pins"}</span>
       </div>
-      <svg viewBox="0 0 900 560" role="img" aria-label="Suburb outline map with anonymous listing pins">
-        <rect width="900" height="560" rx="22" className="map-water" />
-        <path d="M22 94 C170 46 288 54 432 84 C582 116 706 86 878 38 L878 540 L28 540 Z" className="map-land" />
-        <path d="M96 92 L792 478 M114 494 L804 112 M42 274 L842 276 M212 38 L702 526 M430 64 L430 520" className="map-road" />
-        <path d="M138 126 C220 154 252 238 328 246 C434 258 490 154 592 184 C686 210 712 314 816 340" className="map-road secondary" />
-        {suburbs.map((suburb) => (
-          <g key={suburb.name}>
-            <polygon className={suburb.name === selectedSuburb ? "suburb active" : "suburb"} points={suburb.points} />
-            <text x={suburb.labelX} y={suburb.labelY}>{suburb.name}</text>
-          </g>
-        ))}
-      </svg>
-      <div className="pp-pins" aria-label="Private property pins">
-        {listings.map((listing) => (
-          <button
-            className={selectedListingId === listing.id ? "pp-pin selected" : "pp-pin"}
-            key={listing.id}
-            style={{ left: `${(listing.x / 900) * 100}%`, top: `${(listing.y / 560) * 100}%` }}
-            type="button"
-            onClick={() => onSelect?.(listing.id)}
-            title={`${listing.type} in ${listing.suburb}`}
-          >
-            <span />
-          </button>
+      <div className="pp-tile-stage" role="img" aria-label="OpenStreetMap-style South Africa suburb map with anonymous listing pins">
+        {tiles.map((tile) => (
+          <img
+            alt=""
+            className="pp-map-tile"
+            draggable={false}
+            key={tile.key}
+            src={tile.src}
+            style={{ left: tile.left, top: tile.top }}
+          />
         ))}
       </div>
+      <div className="pp-pins" aria-label="Private property pins">
+        {listings.map((listing) => {
+          const position = listingPixelPosition(listing, center, zoom, mapWidth, mapHeight);
+          const isVisible = position.left > -40 && position.left < mapWidth + 40 && position.top > -40 && position.top < mapHeight + 40;
+          if (!isVisible) return null;
+          return (
+            <button
+              className={selectedListingId === listing.id ? "pp-pin selected" : "pp-pin"}
+              key={listing.id}
+              style={{ left: `${(position.left / mapWidth) * 100}%`, top: `${(position.top / mapHeight) * 100}%` }}
+              type="button"
+              onClick={() => onSelect?.(listing.id)}
+              title={`${listing.type} in ${listing.suburb}`}
+            >
+              <span />
+            </button>
+          );
+        })}
+      </div>
+      <div className="pp-zoom-controls" aria-label="Map zoom controls">
+        <button type="button" onClick={() => setZoom((value) => Math.min(value + 1, 15))}>+</button>
+        <button type="button" onClick={() => setZoom((value) => Math.max(value - 1, 8))}>−</button>
+      </div>
+      <div className="pp-map-attribution">© OpenStreetMap contributors</div>
     </div>
   );
 }
@@ -856,7 +913,7 @@ export function App() {
   const [listings, setListings] = React.useState<Listing[]>(initialListings);
   const [proposals, setProposals] = React.useState<Proposal[]>(initialProposals);
 
-  function addListing(listing: Omit<Listing, "id" | "x" | "y" | "listedAgo">) {
+  function addListing(listing: Omit<Listing, "id" | "lat" | "lng" | "listedAgo">) {
     const point = pinForSuburb(listing.suburb, listings.length + 1);
     setListings((current) => [
       ...current,
@@ -864,8 +921,8 @@ export function App() {
         ...listing,
         id: `${listing.suburb.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`,
         listedAgo: "Just now",
-        x: point.x,
-        y: point.y
+        lat: point.lat,
+        lng: point.lng
       }
     ]);
   }
