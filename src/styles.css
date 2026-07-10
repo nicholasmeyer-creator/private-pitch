@@ -1634,7 +1634,13 @@ footer a:hover {
   min-height: 620px;
   overflow: hidden;
   background: #c9dbe4;
+  cursor: grab;
   user-select: none;
+  touch-action: none;
+}
+
+.pp-map:active {
+  cursor: grabbing;
 }
 
 .pp-map.compact {
@@ -1688,7 +1694,42 @@ footer a:hover {
   width: 256px;
   height: 256px;
   max-width: none;
+  filter: saturate(0.58) contrast(0.92) brightness(1.08);
+  opacity: 0.78;
   pointer-events: none;
+}
+
+.pp-suburb-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.pp-suburb-overlay polygon {
+  fill: rgba(232, 239, 233, 0.24);
+  stroke: rgba(36, 92, 69, 0.58);
+  stroke-dasharray: 8 7;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+}
+
+.pp-suburb-overlay polygon.active {
+  fill: rgba(181, 139, 53, 0.16);
+  stroke: rgba(181, 139, 53, 0.92);
+  stroke-width: 2.8;
+}
+
+.pp-suburb-overlay text {
+  fill: rgba(17, 24, 22, 0.68);
+  font-size: 16px;
+  font-weight: 800;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.86);
+  stroke-width: 4px;
+  text-anchor: middle;
 }
 
 .pp-pins {
@@ -1719,6 +1760,8 @@ footer a:hover {
 .pp-pin.selected,
 .pp-pin:hover {
   background: #d97728;
+  box-shadow: 0 0 0 8px rgba(217, 119, 40, 0.18), 0 18px 34px rgba(17, 24, 22, 0.32);
+  z-index: 2;
 }
 
 .pp-zoom-controls {
@@ -1765,6 +1808,45 @@ footer a:hover {
   color: rgba(17, 24, 22, 0.7);
   font-size: 11px;
   padding: 4px 6px;
+}
+
+.pp-owner-map-panel {
+  display: grid;
+  gap: 0;
+}
+
+.pp-owner-property-list {
+  display: grid;
+  gap: 10px;
+  max-height: 260px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--line);
+  padding: 0 18px 18px;
+}
+
+.pp-owner-property-list button {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfaf6;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 14px;
+  text-align: left;
+}
+
+.pp-owner-property-list button.selected,
+.pp-owner-property-list button:hover {
+  border-color: rgba(217, 119, 40, 0.48);
+  background: white;
+  box-shadow: 0 12px 24px rgba(17, 24, 22, 0.08);
+}
+
+.pp-owner-property-list small {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .pp-map-side {

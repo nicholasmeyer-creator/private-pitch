@@ -12,6 +12,7 @@ type IconName = "briefcase" | "home" | "lock" | "map" | "message" | "search" | "
 type Suburb = {
   name: string;
   center: { lat: number; lng: number };
+  boundary: Array<{ lat: number; lng: number }>;
 };
 
 type Listing = {
@@ -63,12 +64,72 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
 }
 
 const suburbs: Suburb[] = [
-  { name: "Claremont", center: { lat: -33.9822, lng: 18.4656 } },
-  { name: "Newlands", center: { lat: -33.9704, lng: 18.4495 } },
-  { name: "Rondebosch", center: { lat: -33.9635, lng: 18.4764 } },
-  { name: "Sea Point", center: { lat: -33.9185, lng: 18.3890 } },
-  { name: "Waterkloof", center: { lat: -25.7834, lng: 28.2380 } },
-  { name: "Stellenbosch", center: { lat: -33.9321, lng: 18.8602 } }
+  {
+    name: "Claremont",
+    center: { lat: -33.9822, lng: 18.4656 },
+    boundary: [
+      { lat: -33.9672, lng: 18.4455 },
+      { lat: -33.9708, lng: 18.4838 },
+      { lat: -33.9927, lng: 18.4894 },
+      { lat: -34.0008, lng: 18.4592 },
+      { lat: -33.9886, lng: 18.4388 }
+    ]
+  },
+  {
+    name: "Newlands",
+    center: { lat: -33.9704, lng: 18.4495 },
+    boundary: [
+      { lat: -33.9536, lng: 18.4300 },
+      { lat: -33.9568, lng: 18.4638 },
+      { lat: -33.9748, lng: 18.4734 },
+      { lat: -33.9854, lng: 18.4460 },
+      { lat: -33.9720, lng: 18.4228 }
+    ]
+  },
+  {
+    name: "Rondebosch",
+    center: { lat: -33.9635, lng: 18.4764 },
+    boundary: [
+      { lat: -33.9464, lng: 18.4586 },
+      { lat: -33.9482, lng: 18.4982 },
+      { lat: -33.9696, lng: 18.5068 },
+      { lat: -33.9807, lng: 18.4768 },
+      { lat: -33.9660, lng: 18.4514 }
+    ]
+  },
+  {
+    name: "Sea Point",
+    center: { lat: -33.9185, lng: 18.3890 },
+    boundary: [
+      { lat: -33.9054, lng: 18.3720 },
+      { lat: -33.9084, lng: 18.4062 },
+      { lat: -33.9245, lng: 18.4106 },
+      { lat: -33.9334, lng: 18.3880 },
+      { lat: -33.9240, lng: 18.3678 }
+    ]
+  },
+  {
+    name: "Waterkloof",
+    center: { lat: -25.7834, lng: 28.2380 },
+    boundary: [
+      { lat: -25.7652, lng: 28.2154 },
+      { lat: -25.7678, lng: 28.2636 },
+      { lat: -25.7902, lng: 28.2742 },
+      { lat: -25.8054, lng: 28.2398 },
+      { lat: -25.7898, lng: 28.2046 }
+    ]
+  },
+  {
+    name: "Stellenbosch",
+    center: { lat: -33.9321, lng: 18.8602 },
+    boundary: [
+      { lat: -33.9068, lng: 18.8170 },
+      { lat: -33.9104, lng: 18.9026 },
+      { lat: -33.9456, lng: 18.9258 },
+      { lat: -33.9662, lng: 18.8588 },
+      { lat: -33.9388, lng: 18.8020 }
+    ]
+  }
 ];
 
 const initialListings: Listing[] = [
@@ -167,11 +228,32 @@ function latToTileY(lat: number, zoom: number) {
   return ((1 - Math.log(Math.tan(radians) + 1 / Math.cos(radians)) / Math.PI) / 2) * 2 ** zoom;
 }
 
+function tileXToLng(tileX: number, zoom: number) {
+  return (tileX / 2 ** zoom) * 360 - 180;
+}
+
+function tileYToLat(tileY: number, zoom: number) {
+  const radians = Math.atan(Math.sinh(Math.PI * (1 - (2 * tileY) / 2 ** zoom)));
+  return (radians * 180) / Math.PI;
+}
+
 function listingPixelPosition(listing: Listing, center: { lat: number; lng: number }, zoom: number, width: number, height: number) {
   const centerX = lonToTileX(center.lng, zoom) * tileSize;
   const centerY = latToTileY(center.lat, zoom) * tileSize;
   const pointX = lonToTileX(listing.lng, zoom) * tileSize;
   const pointY = latToTileY(listing.lat, zoom) * tileSize;
+
+  return {
+    left: pointX - centerX + width / 2,
+    top: pointY - centerY + height / 2
+  };
+}
+
+function latLngPixelPosition(point: { lat: number; lng: number }, center: { lat: number; lng: number }, zoom: number, width: number, height: number) {
+  const centerX = lonToTileX(center.lng, zoom) * tileSize;
+  const centerY = latToTileY(center.lat, zoom) * tileSize;
+  const pointX = lonToTileX(point.lng, zoom) * tileSize;
+  const pointY = latToTileY(point.lat, zoom) * tileSize;
 
   return {
     left: pointX - centerX + width / 2,
@@ -635,6 +717,7 @@ function MapWorkspace({
 }) {
   const visibleListings = role === "agent" ? listingsForSuburb(listings, selectedSuburb) : listings;
   const [selectedListingId, setSelectedListingId] = React.useState(visibleListings[0]?.id ?? listings[0]?.id ?? "");
+  const [hoveredListingId, setHoveredListingId] = React.useState<string | null>(null);
   const selectedListing = listings.find((listing) => listing.id === selectedListingId) ?? visibleListings[0] ?? listings[0];
 
   React.useEffect(() => {
@@ -655,11 +738,24 @@ function MapWorkspace({
   return (
     <section className="pp-map-layout">
       <div className="pp-map-card">
-        <MapPreview listings={visibleListings} selectedSuburb={selectedSuburb} selectedListingId={selectedListing?.id} onSelect={setSelectedListingId} />
+        <MapPreview
+          hoveredListingId={hoveredListingId}
+          listings={visibleListings}
+          selectedListingId={selectedListing?.id}
+          selectedSuburb={selectedSuburb}
+          onSelect={setSelectedListingId}
+        />
       </div>
       <aside className="pp-map-side">
         {role === "owner" ? (
-          <ProposalInbox listings={listings} proposals={proposals} />
+          <OwnerMapPanel
+            hoveredListingId={hoveredListingId}
+            listings={listings}
+            proposals={proposals}
+            selectedListingId={selectedListing?.id}
+            onHoverListing={setHoveredListingId}
+            onSelectListing={setSelectedListingId}
+          />
         ) : (
           <ListingDetail listing={selectedListing} proposals={proposals} role={role} onSubmitProposal={onSubmitProposal} />
         )}
@@ -669,12 +765,14 @@ function MapWorkspace({
 }
 
 function MapPreview({
+  hoveredListingId,
   listings,
   selectedSuburb,
   selectedListingId,
   onSelect,
   compact = false
 }: {
+  hoveredListingId?: string | null;
   listings: Listing[];
   selectedSuburb: string;
   selectedListingId?: string;
@@ -682,9 +780,31 @@ function MapPreview({
   compact?: boolean;
 }) {
   const [zoom, setZoom] = React.useState(compact ? 10 : 12);
-  const center = findSuburb(selectedSuburb).center;
+  const selectedListing = listings.find((listing) => listing.id === selectedListingId);
+  const selectedSuburbCenter = findSuburb(selectedSuburb).center;
+  const [center, setCenter] = React.useState(selectedListing ? { lat: selectedListing.lat, lng: selectedListing.lng } : selectedSuburbCenter);
+  const dragRef = React.useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    centerPixelX: number;
+    centerPixelY: number;
+  } | null>(null);
   const mapWidth = 900;
   const mapHeight = compact ? 520 : 620;
+
+  React.useEffect(() => {
+    if (selectedListing) {
+      setCenter({ lat: selectedListing.lat, lng: selectedListing.lng });
+    }
+  }, [selectedListing?.id]);
+
+  React.useEffect(() => {
+    if (!selectedListing) {
+      setCenter(selectedSuburbCenter);
+    }
+  }, [selectedSuburb, selectedListing, selectedSuburbCenter.lat, selectedSuburbCenter.lng]);
+
   const centerTileX = lonToTileX(center.lng, zoom);
   const centerTileY = latToTileY(center.lat, zoom);
   const centerPixelX = centerTileX * tileSize;
@@ -699,15 +819,48 @@ function MapPreview({
     for (let y = startTileY; y <= endTileY; y += 1) {
       tiles.push({
         key: `${zoom}-${x}-${y}`,
-        src: `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`,
+        src: `https://a.basemaps.cartocdn.com/light_nolabels/${zoom}/${x}/${y}.png`,
         left: x * tileSize - (centerPixelX - mapWidth / 2),
         top: y * tileSize - (centerPixelY - mapHeight / 2)
       });
     }
   }
 
+  const focusedSuburbs = new Set([selectedSuburb, ...listings.map((listing) => listing.suburb)]);
+
   return (
-    <div className={`pp-map ${compact ? "compact" : ""}`}>
+    <div
+      className={`pp-map ${compact ? "compact" : ""}`}
+      onPointerDown={(event) => {
+        if ((event.target as HTMLElement).closest("button")) return;
+        dragRef.current = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          centerPixelX,
+          centerPixelY
+        };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        const drag = dragRef.current;
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        const nextCenterPixelX = drag.centerPixelX - (event.clientX - drag.startX);
+        const nextCenterPixelY = drag.centerPixelY - (event.clientY - drag.startY);
+        setCenter({
+          lat: tileYToLat(nextCenterPixelY / tileSize, zoom),
+          lng: tileXToLng(nextCenterPixelX / tileSize, zoom)
+        });
+      }}
+      onPointerUp={(event) => {
+        if (dragRef.current?.pointerId === event.pointerId) {
+          dragRef.current = null;
+        }
+      }}
+      onPointerCancel={() => {
+        dragRef.current = null;
+      }}
+    >
       <div className="pp-map-toolbar">
         <span><Icon name="map" /> {selectedSuburb}</span>
         <span>{listings.length} private {listings.length === 1 ? "pin" : "pins"}</span>
@@ -724,6 +877,21 @@ function MapPreview({
           />
         ))}
       </div>
+      <svg className="pp-suburb-overlay" viewBox={`0 0 ${mapWidth} ${mapHeight}`} aria-hidden="true">
+        {suburbs.filter((suburb) => focusedSuburbs.has(suburb.name)).map((suburb) => {
+          const points = suburb.boundary
+            .map((point) => latLngPixelPosition(point, center, zoom, mapWidth, mapHeight))
+            .map((point) => `${point.left},${point.top}`)
+            .join(" ");
+          const label = latLngPixelPosition(suburb.center, center, zoom, mapWidth, mapHeight);
+          return (
+            <g key={suburb.name}>
+              <polygon className={suburb.name === selectedSuburb ? "active" : ""} points={points} />
+              <text x={label.left} y={label.top}>{suburb.name}</text>
+            </g>
+          );
+        })}
+      </svg>
       <div className="pp-pins" aria-label="Private property pins">
         {listings.map((listing) => {
           const position = listingPixelPosition(listing, center, zoom, mapWidth, mapHeight);
@@ -731,7 +899,7 @@ function MapPreview({
           if (!isVisible) return null;
           return (
             <button
-              className={selectedListingId === listing.id ? "pp-pin selected" : "pp-pin"}
+              className={selectedListingId === listing.id || hoveredListingId === listing.id ? "pp-pin selected" : "pp-pin"}
               key={listing.id}
               style={{ left: `${(position.left / mapWidth) * 100}%`, top: `${(position.top / mapHeight) * 100}%` }}
               type="button"
@@ -747,7 +915,7 @@ function MapPreview({
         <button type="button" onClick={() => setZoom((value) => Math.min(value + 1, 15))}>+</button>
         <button type="button" onClick={() => setZoom((value) => Math.max(value - 1, 8))}>−</button>
       </div>
-      <div className="pp-map-attribution">© OpenStreetMap contributors</div>
+      <div className="pp-map-attribution">© OpenStreetMap contributors · CARTO</div>
     </div>
   );
 }
@@ -857,6 +1025,50 @@ function ProposalInbox({ listings, proposals }: { listings: Listing[]; proposals
           );
         })}
       </div>
+    </div>
+  );
+}
+
+function OwnerMapPanel({
+  listings,
+  proposals,
+  selectedListingId,
+  hoveredListingId,
+  onSelectListing,
+  onHoverListing
+}: {
+  listings: Listing[];
+  proposals: Proposal[];
+  selectedListingId?: string;
+  hoveredListingId: string | null;
+  onSelectListing: (id: string) => void;
+  onHoverListing: (id: string | null) => void;
+}) {
+  return (
+    <div className="pp-owner-map-panel">
+      <div className="pp-side-head">
+        <p className="eyebrow">Your map</p>
+        <h3>Listed properties</h3>
+        <p>Click a property to move the map to that pin. Hover to highlight it.</p>
+      </div>
+      <div className="pp-owner-property-list">
+        {listings.map((listing) => (
+          <button
+            className={selectedListingId === listing.id || hoveredListingId === listing.id ? "selected" : ""}
+            key={listing.id}
+            onClick={() => onSelectListing(listing.id)}
+            onMouseEnter={() => onHoverListing(listing.id)}
+            onMouseLeave={() => onHoverListing(null)}
+            type="button"
+          >
+            <span className="status-badge">{listing.suburb}</span>
+            <strong>{listing.type}</strong>
+            <span>{listing.size} · {listing.range}</span>
+            <small>{proposals.filter((proposal) => proposal.listingId === listing.id).length} proposals · {listing.listedAgo}</small>
+          </button>
+        ))}
+      </div>
+      <ProposalInbox listings={listings} proposals={proposals} />
     </div>
   );
 }
