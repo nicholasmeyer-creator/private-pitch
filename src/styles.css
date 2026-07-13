@@ -1527,6 +1527,7 @@ footer a:hover {
 .pp-listing-form textarea,
 .pp-proposal-form textarea,
 .pp-field select,
+.pp-searchbar input,
 .pp-searchbar select {
   width: 100%;
   border: 1px solid rgba(17, 24, 22, 0.13);
@@ -1573,9 +1574,70 @@ footer a:hover {
   transform: translateY(-50%);
 }
 
+.pp-searchbar input {
+  padding-left: 40px;
+  background: white;
+}
+
+.pp-searchbar input::placeholder {
+  color: #87908b;
+  font-weight: 400;
+}
+
 .pp-searchbar select {
   padding-left: 40px;
   background: white;
+}
+
+.pp-suggestion-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 20;
+  display: grid;
+  width: min(560px, 100%);
+  overflow: hidden;
+  border: 1px solid rgba(17, 24, 22, 0.12);
+  border-radius: 9px;
+  background: white;
+  box-shadow: 0 22px 46px rgba(17, 24, 22, 0.14);
+}
+
+.pp-suggestion-menu button {
+  display: grid;
+  gap: 3px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  padding: 11px 14px;
+  text-align: left;
+}
+
+.pp-suggestion-menu button:last-child {
+  border-bottom: 0;
+}
+
+.pp-suggestion-menu button:hover {
+  background: var(--fern-soft);
+}
+
+.pp-suggestion-name {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.pp-suggestion-menu button span:last-child,
+.pp-suggestion-status {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pp-suggestion-status {
+  display: block;
+  padding: 11px 14px;
 }
 
 .pp-view-toggle {

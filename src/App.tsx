@@ -11,8 +11,13 @@ type IconName = "briefcase" | "home" | "lock" | "map" | "message" | "search" | "
 
 type Suburb = {
   name: string;
+  lookupLabel?: string;
   center: { lat: number; lng: number };
   boundary: Array<{ lat: number; lng: number }>;
+};
+
+type SuburbSuggestion = Suburb & {
+  label: string;
 };
 
 type Listing = {
@@ -66,6 +71,7 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
 const suburbs: Suburb[] = [
   {
     name: "Claremont",
+    lookupLabel: "Claremont, Cape Town, Western Cape, South Africa",
     center: { lat: -33.9822, lng: 18.4656 },
     boundary: [
       { lat: -33.9672, lng: 18.4455 },
@@ -77,6 +83,7 @@ const suburbs: Suburb[] = [
   },
   {
     name: "Newlands",
+    lookupLabel: "Newlands, Cape Town, Western Cape, South Africa",
     center: { lat: -33.9704, lng: 18.4495 },
     boundary: [
       { lat: -33.9536, lng: 18.4300 },
@@ -88,6 +95,7 @@ const suburbs: Suburb[] = [
   },
   {
     name: "Rondebosch",
+    lookupLabel: "Rondebosch, Cape Town, Western Cape, South Africa",
     center: { lat: -33.9635, lng: 18.4764 },
     boundary: [
       { lat: -33.9464, lng: 18.4586 },
@@ -99,6 +107,7 @@ const suburbs: Suburb[] = [
   },
   {
     name: "Sea Point",
+    lookupLabel: "Sea Point, Cape Town, Western Cape, South Africa",
     center: { lat: -33.9185, lng: 18.3890 },
     boundary: [
       { lat: -33.9054, lng: 18.3720 },
@@ -110,6 +119,7 @@ const suburbs: Suburb[] = [
   },
   {
     name: "Waterkloof",
+    lookupLabel: "Waterkloof, Pretoria, Gauteng, South Africa",
     center: { lat: -25.7834, lng: 28.2380 },
     boundary: [
       { lat: -25.7652, lng: 28.2154 },
@@ -121,6 +131,7 @@ const suburbs: Suburb[] = [
   },
   {
     name: "Stellenbosch",
+    lookupLabel: "Stellenbosch, Western Cape, South Africa",
     center: { lat: -33.9321, lng: 18.8602 },
     boundary: [
       { lat: -33.9068, lng: 18.8170 },
@@ -200,6 +211,122 @@ const initialProposals: Proposal[] = [
 
 function findSuburb(name: string) {
   return suburbs.find((suburb) => suburb.name.toLowerCase() === name.toLowerCase()) ?? suburbs[0];
+}
+
+function fallbackBoundary(center: { lat: number; lng: number }) {
+  return [
+    { lat: center.lat - 0.012, lng: center.lng - 0.018 },
+    { lat: center.lat - 0.010, lng: center.lng + 0.018 },
+    { lat: center.lat + 0.011, lng: center.lng + 0.020 },
+    { lat: center.lat + 0.014, lng: center.lng - 0.004 },
+    { lat: center.lat + 0.006, lng: center.lng - 0.020 }
+  ];
+}
+
+function distanceFromLine(point: { lat: number; lng: number }, start: { lat: number; lng: number }, end: { lat: number; lng: number }) {
+  const dx = end.lng - start.lng;
+  const dy = end.lat - start.lat;
+  if (dx === 0 && dy === 0) return Math.hypot(point.lng - start.lng, point.lat - start.lat);
+  const progress = ((point.lng - start.lng) * dx + (point.lat - start.lat) * dy) / (dx * dx + dy * dy);
+  const projected = { lng: start.lng + progress * dx, lat: start.lat + progress * dy };
+  return Math.hypot(point.lng - projected.lng, point.lat - projected.lat);
+}
+
+function simplifyBoundary(points: Array<{ lat: number; lng: number }>, tolerance = 0.00045): Array<{ lat: number; lng: number }> {
+  if (points.length <= 2) return points;
+
+  let index = 0;
+  let maxDistance = 0;
+
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const distance = distanceFromLine(points[i], points[0], points[points.length - 1]);
+    if (distance > maxDistance) {
+      index = i;
+      maxDistance = distance;
+    }
+  }
+
+  if (maxDistance > tolerance) {
+    const left = simplifyBoundary(points.slice(0, index + 1), tolerance);
+    const right = simplifyBoundary(points.slice(index), tolerance);
+    return left.slice(0, -1).concat(right);
+  }
+
+  return [points[0], points[points.length - 1]];
+}
+
+function largestGeoJsonRing(geojson: any): Array<[number, number]> | null {
+  if (!geojson) return null;
+  if (geojson.type === "Polygon") return geojson.coordinates[0] ?? null;
+  if (geojson.type === "MultiPolygon") {
+    return geojson.coordinates
+      .map((polygon: Array<Array<[number, number]>>) => polygon[0])
+      .sort((a: Array<[number, number]>, b: Array<[number, number]>) => b.length - a.length)[0] ?? null;
+  }
+  return null;
+}
+
+async function fetchAccurateSuburbBoundary(suburb: Suburb): Promise<Suburb> {
+  const query = encodeURIComponent(suburb.lookupLabel ?? `${suburb.name}, South Africa`);
+  const response = await fetch(`https://nominatim.openstreetmap.org/search?q=${query}&polygon_geojson=1&format=jsonv2&limit=5&countrycodes=za`);
+  if (!response.ok) return suburb;
+
+  const results = await response.json();
+  const result = results.find((item: any) => largestGeoJsonRing(item.geojson));
+  const ring = largestGeoJsonRing(result?.geojson);
+  if (!result || !ring) return suburb;
+
+  const boundary = simplifyBoundary(
+    ring.map(([lng, lat]) => ({ lat, lng })),
+    0.00038
+  );
+
+  return {
+    ...suburb,
+    center: {
+      lat: Number(result.lat) || suburb.center.lat,
+      lng: Number(result.lon) || suburb.center.lng
+    },
+    boundary
+  };
+}
+
+async function fetchSuburbSuggestions(query: string): Promise<SuburbSuggestion[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+
+  const localMatches = suburbs
+    .filter((suburb) => suburb.name.toLowerCase().includes(trimmed.toLowerCase()))
+    .map((suburb) => ({ ...suburb, label: suburb.lookupLabel ?? `${suburb.name}, South Africa` }));
+
+  const response = await fetch(
+    `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=8&bbox=16,-35,33,-22`
+  );
+  if (!response.ok) return localMatches;
+
+  const data = await response.json();
+  const remoteMatches = (data.features ?? [])
+    .filter((feature: any) => feature?.properties?.countrycode === "ZA")
+    .map((feature: any) => {
+      const [lng, lat] = feature.geometry.coordinates;
+      const name = feature.properties.name || feature.properties.city || trimmed;
+      const location = [feature.properties.city, feature.properties.state, "South Africa"].filter(Boolean).join(", ");
+      return {
+        name,
+        label: `${name}${location ? `, ${location}` : ""}`,
+        lookupLabel: `${name}${location ? `, ${location}` : ""}`,
+        center: { lat, lng },
+        boundary: fallbackBoundary({ lat, lng })
+      };
+    });
+
+  const unique = new Map<string, SuburbSuggestion>();
+  [...localMatches, ...remoteMatches].forEach((suggestion) => {
+    const key = `${suggestion.name}-${suggestion.center.lat.toFixed(3)}-${suggestion.center.lng.toFixed(3)}`;
+    if (!unique.has(key)) unique.set(key, suggestion);
+  });
+
+  return Array.from(unique.values()).slice(0, 8);
 }
 
 function pinForSuburb(suburbName: string, index: number) {
@@ -638,7 +765,7 @@ function AgentDashboard({
   onHome: () => void;
 }) {
   const [tab, setTab] = React.useState<AgentTab>("map");
-  const [searchSuburb, setSearchSuburb] = React.useState("Claremont");
+  const [searchSuburb, setSearchSuburb] = React.useState<Suburb>(findSuburb("Claremont"));
   const [displayMode, setDisplayMode] = React.useState<DisplayMode>("map");
 
   return (
@@ -660,7 +787,8 @@ function AgentDashboard({
               listings={listings}
               proposals={proposals}
               role="agent"
-              selectedSuburb={searchSuburb}
+              selectedPlace={searchSuburb}
+              selectedSuburb={searchSuburb.name}
               displayMode={displayMode}
               onSubmitProposal={onAddProposal}
             />
@@ -679,18 +807,87 @@ function AgentSearchBar({
   displayMode,
   setDisplayMode
 }: {
-  searchSuburb: string;
-  setSearchSuburb: (value: string) => void;
+  searchSuburb: Suburb;
+  setSearchSuburb: (value: Suburb) => void;
   displayMode: DisplayMode;
   setDisplayMode: (mode: DisplayMode) => void;
 }) {
+  const [query, setQuery] = React.useState(searchSuburb.name);
+  const [suggestions, setSuggestions] = React.useState<SuburbSuggestion[]>([]);
+  const [isOpen, setIsOpen] = React.useState(false);
+  const [isLoading, setIsLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    setQuery(searchSuburb.name);
+  }, [searchSuburb.name]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const handle = window.setTimeout(async () => {
+      if (query.trim().length < 2) {
+        setSuggestions([]);
+        return;
+      }
+
+      setIsLoading(true);
+      try {
+        const results = await fetchSuburbSuggestions(query);
+        if (!cancelled) {
+          setSuggestions(results);
+          setIsOpen(true);
+        }
+      } catch {
+        if (!cancelled) {
+          setSuggestions([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
+  }, [query]);
+
   return (
     <div className="pp-searchbar">
-      <label>
+      <label className="pp-autocomplete">
         <Icon name="search" />
-        <select value={searchSuburb} onChange={(event) => setSearchSuburb(event.target.value)}>
-          {suburbs.map((suburb) => <option key={suburb.name}>{suburb.name}</option>)}
-        </select>
+        <input
+          autoComplete="off"
+          onBlur={() => window.setTimeout(() => setIsOpen(false), 140)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setIsOpen(true);
+          }}
+          onFocus={() => setIsOpen(true)}
+          placeholder="Search any suburb in South Africa"
+          value={query}
+        />
+        {isOpen && (suggestions.length > 0 || isLoading) && (
+          <div className="pp-suggestion-menu">
+            {isLoading && <span className="pp-suggestion-status">Searching suburbs...</span>}
+            {suggestions.map((suggestion) => (
+              <button
+                key={`${suggestion.name}-${suggestion.center.lat}-${suggestion.center.lng}`}
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setSearchSuburb(suggestion);
+                  setQuery(suggestion.name);
+                  setIsOpen(false);
+                }}
+              >
+                <span className="pp-suggestion-name">{suggestion.name}</span>
+                <span>{suggestion.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </label>
       <div className="pp-view-toggle">
         <button className={displayMode === "map" ? "active" : ""} type="button" onClick={() => setDisplayMode("map")}>Map</button>
@@ -704,6 +901,7 @@ function MapWorkspace({
   listings,
   proposals,
   role,
+  selectedPlace,
   selectedSuburb,
   displayMode = "map",
   onSubmitProposal
@@ -711,6 +909,7 @@ function MapWorkspace({
   listings: Listing[];
   proposals: Proposal[];
   role: Role;
+  selectedPlace?: Suburb;
   selectedSuburb: string;
   displayMode?: DisplayMode;
   onSubmitProposal?: (proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) => void;
@@ -718,7 +917,7 @@ function MapWorkspace({
   const visibleListings = role === "agent" ? listingsForSuburb(listings, selectedSuburb) : listings;
   const [selectedListingId, setSelectedListingId] = React.useState(visibleListings[0]?.id ?? listings[0]?.id ?? "");
   const [hoveredListingId, setHoveredListingId] = React.useState<string | null>(null);
-  const selectedListing = listings.find((listing) => listing.id === selectedListingId) ?? visibleListings[0] ?? listings[0];
+  const selectedListing = visibleListings.find((listing) => listing.id === selectedListingId) ?? visibleListings[0];
 
   React.useEffect(() => {
     if (visibleListings[0] && !visibleListings.some((listing) => listing.id === selectedListingId)) {
@@ -741,6 +940,7 @@ function MapWorkspace({
         <MapPreview
           hoveredListingId={hoveredListingId}
           listings={visibleListings}
+          selectedPlace={selectedPlace}
           selectedListingId={selectedListing?.id}
           selectedSuburb={selectedSuburb}
           onSelect={setSelectedListingId}
@@ -767,6 +967,7 @@ function MapWorkspace({
 function MapPreview({
   hoveredListingId,
   listings,
+  selectedPlace,
   selectedSuburb,
   selectedListingId,
   onSelect,
@@ -774,14 +975,18 @@ function MapPreview({
 }: {
   hoveredListingId?: string | null;
   listings: Listing[];
+  selectedPlace?: Suburb;
   selectedSuburb: string;
   selectedListingId?: string;
   onSelect?: (id: string) => void;
   compact?: boolean;
 }) {
   const [zoom, setZoom] = React.useState(compact ? 10 : 12);
+  const [resolvedSuburbs, setResolvedSuburbs] = React.useState<Record<string, Suburb>>({});
+  const requestedBoundaries = React.useRef<Set<string>>(new Set());
   const selectedListing = listings.find((listing) => listing.id === selectedListingId);
-  const selectedSuburbCenter = findSuburb(selectedSuburb).center;
+  const selectedSuburbData = resolvedSuburbs[selectedSuburb] ?? (selectedPlace?.name === selectedSuburb ? selectedPlace : findSuburb(selectedSuburb));
+  const selectedSuburbCenter = selectedSuburbData.center;
   const [center, setCenter] = React.useState(selectedListing ? { lat: selectedListing.lat, lng: selectedListing.lng } : selectedSuburbCenter);
   const dragRef = React.useRef<{
     pointerId: number;
@@ -805,6 +1010,31 @@ function MapPreview({
     }
   }, [selectedSuburb, selectedListing, selectedSuburbCenter.lat, selectedSuburbCenter.lng]);
 
+  const focusedSuburbs = React.useMemo(() => {
+    return Array.from(new Set([selectedSuburb, ...listings.map((listing) => listing.suburb)]));
+  }, [listings, selectedSuburb]);
+
+  React.useEffect(() => {
+    focusedSuburbs.forEach((name) => {
+      if (requestedBoundaries.current.has(name)) return;
+
+      const suburb = selectedPlace?.name === name ? selectedPlace : suburbs.find((item) => item.name === name) ?? {
+        name,
+        center: selectedSuburbData.center,
+        boundary: fallbackBoundary(selectedSuburbData.center)
+      };
+
+      requestedBoundaries.current.add(name);
+      fetchAccurateSuburbBoundary(suburb)
+        .then((accurateSuburb) => {
+          setResolvedSuburbs((current) => ({ ...current, [name]: accurateSuburb }));
+        })
+        .catch(() => {
+          setResolvedSuburbs((current) => ({ ...current, [name]: suburb }));
+        });
+    });
+  }, [focusedSuburbs, selectedPlace, selectedSuburbData.center]);
+
   const centerTileX = lonToTileX(center.lng, zoom);
   const centerTileY = latToTileY(center.lat, zoom);
   const centerPixelX = centerTileX * tileSize;
@@ -826,7 +1056,9 @@ function MapPreview({
     }
   }
 
-  const focusedSuburbs = new Set([selectedSuburb, ...listings.map((listing) => listing.suburb)]);
+  const suburbOverlays = focusedSuburbs.map((name) => {
+    return resolvedSuburbs[name] ?? (selectedPlace?.name === name ? selectedPlace : suburbs.find((suburb) => suburb.name === name));
+  }).filter((suburb): suburb is Suburb => Boolean(suburb));
 
   return (
     <div
@@ -878,7 +1110,7 @@ function MapPreview({
         ))}
       </div>
       <svg className="pp-suburb-overlay" viewBox={`0 0 ${mapWidth} ${mapHeight}`} aria-hidden="true">
-        {suburbs.filter((suburb) => focusedSuburbs.has(suburb.name)).map((suburb) => {
+        {suburbOverlays.map((suburb) => {
           const points = suburb.boundary
             .map((point) => latLngPixelPosition(point, center, zoom, mapWidth, mapHeight))
             .map((point) => `${point.left},${point.top}`)
