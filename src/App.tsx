@@ -294,6 +294,7 @@ async function fetchAccurateSuburbBoundary(suburb: Suburb): Promise<Suburb> {
 async function fetchSuburbSuggestions(query: string): Promise<SuburbSuggestion[]> {
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
+  const suburbPlaceTypes = new Set(["suburb", "neighbourhood", "neighborhood", "quarter", "residential", "locality", "village", "town"]);
 
   const localMatches = suburbs
     .filter((suburb) => suburb.name.toLowerCase().includes(trimmed.toLowerCase()))
@@ -306,7 +307,10 @@ async function fetchSuburbSuggestions(query: string): Promise<SuburbSuggestion[]
 
   const data = await response.json();
   const remoteMatches = (data.features ?? [])
-    .filter((feature: any) => feature?.properties?.countrycode === "ZA")
+    .filter((feature: any) => {
+      const properties = feature?.properties ?? {};
+      return properties.countrycode === "ZA" && suburbPlaceTypes.has(String(properties.osm_value ?? "").toLowerCase());
+    })
     .map((feature: any) => {
       const [lng, lat] = feature.geometry.coordinates;
       const name = feature.properties.name || feature.properties.city || trimmed;
@@ -322,7 +326,7 @@ async function fetchSuburbSuggestions(query: string): Promise<SuburbSuggestion[]
 
   const unique = new Map<string, SuburbSuggestion>();
   [...localMatches, ...remoteMatches].forEach((suggestion) => {
-    const key = `${suggestion.name}-${suggestion.center.lat.toFixed(3)}-${suggestion.center.lng.toFixed(3)}`;
+    const key = `${suggestion.name.toLowerCase()}-${suggestion.label.toLowerCase()}`;
     if (!unique.has(key)) unique.set(key, suggestion);
   });
 
@@ -536,16 +540,13 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
   const [password, setPassword] = React.useState("");
   const [authStatus, setAuthStatus] = React.useState<string | null>(null);
   const [authBusy, setAuthBusy] = React.useState(false);
-  const supabaseReady = hasSupabaseConfig() && supabase;
 
   return (
     <main className="pp-login-page">
       <BrandButton onClick={onHome} />
       <section className="pp-login-card">
         <span className="pp-login-icon"><Icon name={role === "owner" ? "home" : "briefcase"} /></span>
-        <p className="eyebrow">Single login</p>
-        <h1>Choose your workspace</h1>
-        <p>Use the same login page, then choose whether to continue as a property owner or as an agent.</p>
+        <h1>Sign in to Private Pitch</h1>
 
         <div className="pp-role-toggle" aria-label="Choose account type">
           <button className={role === "owner" ? "active" : ""} type="button" onClick={() => setRole("owner")}>
@@ -595,9 +596,6 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
             Password
             <input value={password} onChange={(event) => setPassword(event.target.value)} placeholder="PrivatePitch123!" type="password" />
           </label>
-          <div className="privacy-reminder full">
-            {supabaseReady ? "Supabase Auth is connected for this prototype." : "Prototype mode: this creates a local demo session."}
-          </div>
           {authStatus && <p className="save-message">{authStatus}</p>}
           <button className="button" type="submit" disabled={authBusy}>{authBusy ? "Please wait..." : `Continue as ${role === "owner" ? "owner" : "agent"}`}</button>
           <button className="ghost-button full" type="button" onClick={onHome}>Back to website</button>
@@ -984,6 +982,8 @@ function MapPreview({
   const [zoom, setZoom] = React.useState(compact ? 10 : 12);
   const [resolvedSuburbs, setResolvedSuburbs] = React.useState<Record<string, Suburb>>({});
   const requestedBoundaries = React.useRef<Set<string>>(new Set());
+  const mapRef = React.useRef<HTMLDivElement | null>(null);
+  const [mapSize, setMapSize] = React.useState({ width: 900, height: compact ? 520 : 620 });
   const selectedListing = listings.find((listing) => listing.id === selectedListingId);
   const selectedSuburbData = resolvedSuburbs[selectedSuburb] ?? (selectedPlace?.name === selectedSuburb ? selectedPlace : findSuburb(selectedSuburb));
   const selectedSuburbCenter = selectedSuburbData.center;
@@ -995,8 +995,28 @@ function MapPreview({
     centerPixelX: number;
     centerPixelY: number;
   } | null>(null);
-  const mapWidth = 900;
-  const mapHeight = compact ? 520 : 620;
+  const mapWidth = mapSize.width;
+  const mapHeight = mapSize.height;
+
+  React.useEffect(() => {
+    const node = mapRef.current;
+    if (!node) return;
+
+    const updateSize = () => {
+      const rect = node.getBoundingClientRect();
+      setMapSize({
+        width: Math.max(320, Math.round(rect.width)),
+        height: Math.max(420, Math.round(rect.height))
+      });
+    };
+
+    updateSize();
+
+    if (!("ResizeObserver" in window)) return;
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   React.useEffect(() => {
     if (selectedListing) {
@@ -1063,6 +1083,7 @@ function MapPreview({
   return (
     <div
       className={`pp-map ${compact ? "compact" : ""}`}
+      ref={mapRef}
       onPointerDown={(event) => {
         if ((event.target as HTMLElement).closest("button")) return;
         dragRef.current = {
