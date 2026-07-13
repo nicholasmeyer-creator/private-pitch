@@ -1,11 +1,10 @@
 import * as React from "react";
-import { hasSupabaseConfig, supabase } from "./supabaseClient";
-
 type Role = "owner" | "agent";
 type View = "home" | "login" | "owner" | "agent";
 type OwnerTab = "create" | "map";
 type AgentTab = "proposals" | "map";
 type DisplayMode = "map" | "list";
+type AuthMode = "login" | "signup";
 
 type IconName = "briefcase" | "home" | "lock" | "map" | "message" | "search" | "shield" | "users";
 
@@ -40,6 +39,14 @@ type Proposal = {
   agency: string;
   status: string;
   pitch: string;
+};
+
+type PrototypeAccount = {
+  agency?: string;
+  email: string;
+  name: string;
+  password: string;
+  role: Role;
 };
 
 function Icon({ name, className }: { name: IconName; className?: string }) {
@@ -208,6 +215,45 @@ const initialProposals: Proposal[] = [
     pitch: "I would position this as a secure, low-maintenance home and test qualified buyer interest first."
   }
 ];
+
+const accountStorageKey = "private-pitch-accounts";
+const sessionStorageKey = "private-pitch-session";
+const listingsStorageKey = "private-pitch-listings";
+const proposalsStorageKey = "private-pitch-proposals";
+
+function readStoredJson<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+
+  try {
+    const value = window.localStorage.getItem(key);
+    return value ? JSON.parse(value) as T : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStoredJson<T>(key: string, value: T) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(key, JSON.stringify(value));
+}
+
+function normalizeEmail(email: string) {
+  return email.trim().toLowerCase();
+}
+
+function loadAccounts() {
+  return readStoredJson<PrototypeAccount[]>(accountStorageKey, []);
+}
+
+function saveAccounts(accounts: PrototypeAccount[]) {
+  writeStoredJson(accountStorageKey, accounts);
+}
+
+function loadSessionAccount() {
+  const email = readStoredJson<string | null>(sessionStorageKey, null);
+  if (!email) return null;
+  return loadAccounts().find((account) => account.email === email) ?? null;
+}
 
 function findSuburb(name: string) {
   return suburbs.find((suburb) => suburb.name.toLowerCase() === name.toLowerCase()) ?? suburbs[0];
@@ -534,30 +580,36 @@ function HomePage({ onLogin }: { onLogin: () => void }) {
   );
 }
 
-function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (role: Role) => void }) {
+function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (account: PrototypeAccount) => void }) {
+  const [mode, setMode] = React.useState<AuthMode>("login");
   const [role, setRole] = React.useState<Role>("owner");
   const [email, setEmail] = React.useState("");
+  const [name, setName] = React.useState("");
+  const [agency, setAgency] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [authStatus, setAuthStatus] = React.useState<string | null>(null);
   const [authBusy, setAuthBusy] = React.useState(false);
+  const isSignup = mode === "signup";
 
   return (
     <main className="pp-login-page">
       <BrandButton onClick={onHome} />
       <section className="pp-login-card">
-        <span className="pp-login-icon"><Icon name={role === "owner" ? "home" : "briefcase"} /></span>
-        <h1>Sign in to Private Pitch</h1>
+        <span className="pp-login-icon"><Icon name={isSignup ? role === "owner" ? "home" : "briefcase" : "lock"} /></span>
+        <h1>{isSignup ? "Create your account" : "Sign in to Private Pitch"}</h1>
 
-        <div className="pp-role-toggle" aria-label="Choose account type">
-          <button className={role === "owner" ? "active" : ""} type="button" onClick={() => setRole("owner")}>
-            <Icon name="home" />
-            Property owner
-          </button>
-          <button className={role === "agent" ? "active" : ""} type="button" onClick={() => setRole("agent")}>
-            <Icon name="briefcase" />
-            Agent
-          </button>
-        </div>
+        {isSignup ? (
+          <div className="pp-role-toggle" aria-label="Choose account type">
+            <button className={role === "owner" ? "active" : ""} type="button" onClick={() => setRole("owner")}>
+              <Icon name="home" />
+              Property owner
+            </button>
+            <button className={role === "agent" ? "active" : ""} type="button" onClick={() => setRole("agent")}>
+              <Icon name="briefcase" />
+              Agent
+            </button>
+          </div>
+        ) : null}
 
         <form
           className="auth-form"
@@ -566,38 +618,83 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
             setAuthBusy(true);
             setAuthStatus(null);
 
-            if (supabase) {
-              const { error } = await supabase.auth.signInWithPassword({ email, password });
-              if (error) {
-                const { error: fallbackError } = await supabase.auth.signUp({
-                  email,
-                  password,
-                  options: { data: { role, display_name: role === "owner" ? "Property owner" : "Agent" } }
-                });
-                if (fallbackError) {
-                  setAuthStatus(`Supabase could not sign in yet: ${error.message}. Continuing in prototype mode.`);
-                }
-              } else {
-                setAuthStatus("Signed in. Opening your workspace.");
-              }
-            } else {
-              setAuthStatus("Demo session created locally.");
+            const normalizedEmail = normalizeEmail(email);
+            const accounts = loadAccounts();
+
+            if (!normalizedEmail || !password) {
+              setAuthStatus("Enter an email and password to continue.");
+              setAuthBusy(false);
+              return;
             }
 
+            if (isSignup) {
+              if (accounts.some((account) => account.email === normalizedEmail)) {
+                setAuthStatus("An account already exists for this email. Please sign in.");
+                setAuthBusy(false);
+                return;
+              }
+
+              const account: PrototypeAccount = {
+                agency: role === "agent" ? agency.trim() || "Private Pitch Realty" : undefined,
+                email: normalizedEmail,
+                name: name.trim() || (role === "owner" ? "Property owner" : "Agent"),
+                password,
+                role
+              };
+
+              saveAccounts([...accounts, account]);
+              writeStoredJson(sessionStorageKey, account.email);
+              setAuthBusy(false);
+              onComplete(account);
+              return;
+            }
+
+            const account = accounts.find((candidate) => candidate.email === normalizedEmail && candidate.password === password);
+            if (!account) {
+              setAuthStatus("No matching account found. Create an account first, or check your email and password.");
+              setAuthBusy(false);
+              return;
+            }
+
+            writeStoredJson(sessionStorageKey, account.email);
             setAuthBusy(false);
-            onComplete(role);
+            onComplete(account);
           }}
         >
+          {isSignup ? (
+            <label>
+              Name
+              <input value={name} onChange={(event) => setName(event.target.value)} placeholder={role === "owner" ? "Your name" : "Agent name"} />
+            </label>
+          ) : null}
+          {isSignup && role === "agent" ? (
+            <label>
+              Agency
+              <input value={agency} onChange={(event) => setAgency(event.target.value)} placeholder="Agency name" />
+            </label>
+          ) : null}
           <label>
             Email
-            <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder={role === "owner" ? "owner@example.com" : "agent@example.com"} type="email" />
+            <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder={isSignup ? "you@example.com" : "Enter your email"} type="email" />
           </label>
           <label>
             Password
-            <input value={password} onChange={(event) => setPassword(event.target.value)} placeholder="PrivatePitch123!" type="password" />
+            <input value={password} onChange={(event) => setPassword(event.target.value)} placeholder={isSignup ? "Create a password" : "Enter your password"} type="password" />
           </label>
           {authStatus && <p className="save-message">{authStatus}</p>}
-          <button className="button" type="submit" disabled={authBusy}>{authBusy ? "Please wait..." : `Continue as ${role === "owner" ? "owner" : "agent"}`}</button>
+          <button className="button" type="submit" disabled={authBusy}>{authBusy ? "Please wait..." : isSignup ? "Create account" : "Sign in"}</button>
+          <p className="auth-switch">
+            {isSignup ? "Already have an account?" : "Need an account?"}
+            <button
+              type="button"
+              onClick={() => {
+                setMode(isSignup ? "login" : "signup");
+                setAuthStatus(null);
+              }}
+            >
+              {isSignup ? "Sign in" : "Create one"}
+            </button>
+          </p>
           <button className="ghost-button full" type="button" onClick={onHome}>Back to website</button>
         </form>
       </section>
@@ -1375,9 +1472,18 @@ function AgentProposalPanel({
 }
 
 export function App() {
+  const [currentAccount, setCurrentAccount] = React.useState<PrototypeAccount | null>(() => loadSessionAccount());
   const [view, setView] = React.useState<View>("home");
-  const [listings, setListings] = React.useState<Listing[]>(initialListings);
-  const [proposals, setProposals] = React.useState<Proposal[]>(initialProposals);
+  const [listings, setListings] = React.useState<Listing[]>(() => readStoredJson<Listing[]>(listingsStorageKey, initialListings));
+  const [proposals, setProposals] = React.useState<Proposal[]>(() => readStoredJson<Proposal[]>(proposalsStorageKey, initialProposals));
+
+  React.useEffect(() => {
+    writeStoredJson(listingsStorageKey, listings);
+  }, [listings]);
+
+  React.useEffect(() => {
+    writeStoredJson(proposalsStorageKey, proposals);
+  }, [proposals]);
 
   function addListing(listing: Omit<Listing, "id" | "lat" | "lng" | "listedAgo">) {
     const point = pinForSuburb(listing.suburb, listings.length + 1);
@@ -1399,15 +1505,23 @@ export function App() {
       {
         ...proposal,
         id: `proposal-${Date.now()}`,
-        agent: "Demo Agent",
-        agency: "Private Pitch Realty",
+        agent: currentAccount?.name || "Agent",
+        agency: currentAccount?.agency || "Private Pitch Realty",
         status: "Submitted"
       }
     ]);
   }
 
   if (view === "login") {
-    return <LoginScreen onHome={() => setView("home")} onComplete={(role) => setView(role)} />;
+    return (
+      <LoginScreen
+        onHome={() => setView("home")}
+        onComplete={(account) => {
+          setCurrentAccount(account);
+          setView(account.role);
+        }}
+      />
+    );
   }
 
   if (view === "owner") {
