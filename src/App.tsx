@@ -1,4 +1,5 @@
 import * as React from "react";
+import { hasSupabaseConfig, supabase } from "./supabaseClient";
 type Role = "owner" | "agent";
 type View = "home" | "login" | "owner" | "agent";
 type OwnerTab = "create" | "map";
@@ -42,6 +43,7 @@ type Proposal = {
 };
 
 type PrototypeAccount = {
+  id?: string;
   agency?: string;
   email: string;
   name: string;
@@ -221,6 +223,29 @@ const sessionStorageKey = "private-pitch-session";
 const listingsStorageKey = "private-pitch-listings";
 const proposalsStorageKey = "private-pitch-proposals";
 
+type RemoteListingRow = {
+  created_at: string;
+  id: string;
+  lat: number;
+  lng: number;
+  note: string;
+  price_range: string;
+  property_type: string;
+  size: string;
+  suburb: string;
+  timing: string;
+};
+
+type RemoteProposalRow = {
+  agency: string;
+  agent_name: string;
+  created_at: string;
+  id: string;
+  listing_id: string;
+  pitch: string;
+  status: string;
+};
+
 function readStoredJson<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
 
@@ -253,6 +278,63 @@ function loadSessionAccount() {
   const email = readStoredJson<string | null>(sessionStorageKey, null);
   if (!email) return null;
   return loadAccounts().find((account) => account.email === email) ?? null;
+}
+
+function timeAgo(dateValue: string) {
+  const diff = Date.now() - new Date(dateValue).getTime();
+  const minutes = Math.max(0, Math.floor(diff / 60000));
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+function remoteListingToListing(row: RemoteListingRow): Listing {
+  return {
+    id: row.id,
+    suburb: row.suburb,
+    type: row.property_type,
+    size: row.size,
+    range: row.price_range,
+    timing: row.timing,
+    note: row.note,
+    listedAgo: timeAgo(row.created_at),
+    lat: Number(row.lat),
+    lng: Number(row.lng)
+  };
+}
+
+function remoteProposalToProposal(row: RemoteProposalRow): Proposal {
+  return {
+    id: row.id,
+    listingId: row.listing_id,
+    agent: row.agent_name,
+    agency: row.agency,
+    status: row.status,
+    pitch: row.pitch
+  };
+}
+
+async function fetchRemoteListings() {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("pp_listings")
+    .select("id,suburb,property_type,size,price_range,timing,note,lat,lng,created_at")
+    .order("created_at", { ascending: false });
+  if (error) return null;
+  return (data as RemoteListingRow[]).map(remoteListingToListing);
+}
+
+async function fetchRemoteProposals() {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("pp_proposals")
+    .select("id,listing_id,agent_name,agency,status,pitch,created_at")
+    .order("created_at", { ascending: false });
+  if (error) return null;
+  return (data as RemoteProposalRow[]).map(remoteProposalToProposal);
 }
 
 function findSuburb(name: string) {
@@ -634,7 +716,7 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
                 return;
               }
 
-              const account: PrototypeAccount = {
+              let account: PrototypeAccount = {
                 agency: role === "agent" ? agency.trim() || "Private Pitch Realty" : undefined,
                 email: normalizedEmail,
                 name: name.trim() || (role === "owner" ? "Property owner" : "Agent"),
@@ -642,20 +724,61 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
                 role
               };
 
-              saveAccounts([...accounts, account]);
+              if (supabase) {
+                const { data, error } = await supabase
+                  .from("pp_accounts")
+                  .insert({
+                    agency: account.agency ?? null,
+                    email: account.email,
+                    name: account.name,
+                    password: account.password,
+                    role: account.role
+                  })
+                  .select("id,email,password,role,name,agency")
+                  .single();
+
+                if (error) {
+                  setAuthStatus("Supabase is not ready yet. Run the prototype SQL setup first, then try again.");
+                  setAuthBusy(false);
+                  return;
+                }
+
+                account = data as PrototypeAccount;
+              }
+
+              saveAccounts([...accounts.filter((item) => item.email !== account.email), account]);
               writeStoredJson(sessionStorageKey, account.email);
               setAuthBusy(false);
               onComplete(account);
               return;
             }
 
-            const account = accounts.find((candidate) => candidate.email === normalizedEmail && candidate.password === password);
+            let account = accounts.find((candidate) => candidate.email === normalizedEmail && candidate.password === password) ?? null;
+
+            if (supabase) {
+              const { data, error } = await supabase
+                .from("pp_accounts")
+                .select("id,email,password,role,name,agency")
+                .eq("email", normalizedEmail)
+                .eq("password", password)
+                .maybeSingle();
+
+              if (error) {
+                setAuthStatus("Supabase is not ready yet. Run the prototype SQL setup first, then try again.");
+                setAuthBusy(false);
+                return;
+              }
+
+              account = data as PrototypeAccount | null;
+            }
+
             if (!account) {
               setAuthStatus("No matching account found. Create an account first, or check your email and password.");
               setAuthBusy(false);
               return;
             }
 
+            saveAccounts([...accounts.filter((item) => item.email !== account.email), account]);
             writeStoredJson(sessionStorageKey, account.email);
             setAuthBusy(false);
             onComplete(account);
@@ -739,12 +862,14 @@ function OwnerDashboard({
   listings,
   proposals,
   onAddListing,
-  onHome
+  onHome,
+  supabaseStatus
 }: {
   listings: Listing[];
   proposals: Proposal[];
-  onAddListing: (listing: Omit<Listing, "id" | "lat" | "lng" | "listedAgo">) => void;
+  onAddListing: (listing: Omit<Listing, "id" | "lat" | "lng" | "listedAgo">) => void | Promise<void>;
   onHome: () => void;
+  supabaseStatus?: string | null;
 }) {
   const [tab, setTab] = React.useState<OwnerTab>("create");
   const latestSuburb = listings[listings.length - 1]?.suburb ?? "Claremont";
@@ -762,6 +887,7 @@ function OwnerDashboard({
           ]}
         />
         <main className="pp-workspace">
+          {supabaseStatus ? <div className="pp-status-banner">{supabaseStatus}</div> : null}
           {tab === "create" ? (
             <CreateListingPanel onAddListing={onAddListing} onOpenMap={() => setTab("map")} />
           ) : (
@@ -777,7 +903,7 @@ function CreateListingPanel({
   onAddListing,
   onOpenMap
 }: {
-  onAddListing: (listing: Omit<Listing, "id" | "lat" | "lng" | "listedAgo">) => void;
+  onAddListing: (listing: Omit<Listing, "id" | "lat" | "lng" | "listedAgo">) => void | Promise<void>;
   onOpenMap: () => void;
 }) {
   const [suburb, setSuburb] = React.useState("Claremont");
@@ -797,9 +923,9 @@ function CreateListingPanel({
       </div>
       <form
         className="pp-listing-form"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
-          onAddListing({ suburb, type, size: size || "4 bed, 3 bath", range: range || "R3.4m - R3.8m", timing, note: note || "Owner wants to compare serious proposals before sharing contact details." });
+          await onAddListing({ suburb, type, size: size || "4 bed, 3 bath", range: range || "R3.4m - R3.8m", timing, note: note || "Owner wants to compare serious proposals before sharing contact details." });
           setSaved(true);
         }}
       >
@@ -852,12 +978,14 @@ function AgentDashboard({
   listings,
   proposals,
   onAddProposal,
-  onHome
+  onHome,
+  supabaseStatus
 }: {
   listings: Listing[];
   proposals: Proposal[];
-  onAddProposal: (proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) => void;
+  onAddProposal: (proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) => void | Promise<void>;
   onHome: () => void;
+  supabaseStatus?: string | null;
 }) {
   const [tab, setTab] = React.useState<AgentTab>("map");
   const [searchSuburb, setSearchSuburb] = React.useState<Suburb>(findSuburb("Claremont"));
@@ -876,6 +1004,7 @@ function AgentDashboard({
           ]}
         />
         <main className="pp-workspace">
+          {supabaseStatus ? <div className="pp-status-banner">{supabaseStatus}</div> : null}
           <AgentSearchBar searchSuburb={searchSuburb} setSearchSuburb={setSearchSuburb} displayMode={displayMode} setDisplayMode={setDisplayMode} />
           {tab === "map" ? (
             <MapWorkspace
@@ -1009,7 +1138,7 @@ function MapWorkspace({
   selectedPlace?: Suburb;
   selectedSuburb: string;
   displayMode?: DisplayMode;
-  onSubmitProposal?: (proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) => void;
+  onSubmitProposal?: (proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) => void | Promise<void>;
 }) {
   const visibleListings = role === "agent" ? listingsForSuburb(listings, selectedSuburb) : listings;
   const [selectedListingId, setSelectedListingId] = React.useState(visibleListings[0]?.id ?? listings[0]?.id ?? "");
@@ -1308,7 +1437,7 @@ function ListingDetail({
   listing?: Listing;
   proposals: Proposal[];
   role: Role;
-  onSubmitProposal?: (proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) => void;
+  onSubmitProposal?: (proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) => void | Promise<void>;
 }) {
   const [pitch, setPitch] = React.useState("");
   const [saved, setSaved] = React.useState(false);
@@ -1333,9 +1462,9 @@ function ListingDetail({
       {role === "agent" && onSubmitProposal ? (
         <form
           className="pp-proposal-form"
-          onSubmit={(event) => {
+          onSubmit={async (event) => {
             event.preventDefault();
-            onSubmitProposal({ listingId: listing.id, pitch: pitch || "I can share a suburb-specific pricing view and private buyer strategy before any contact unlock." });
+            await onSubmitProposal({ listingId: listing.id, pitch: pitch || "I can share a suburb-specific pricing view and private buyer strategy before any contact unlock." });
             setPitch("");
             setSaved(true);
           }}
@@ -1431,7 +1560,7 @@ function AgentProposalPanel({
 }: {
   listings: Listing[];
   proposals: Proposal[];
-  onSubmitProposal: (proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) => void;
+  onSubmitProposal: (proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) => void | Promise<void>;
 }) {
   const [listingId, setListingId] = React.useState(listings[0]?.id ?? "");
   const listing = listings.find((item) => item.id === listingId);
@@ -1476,6 +1605,7 @@ export function App() {
   const [view, setView] = React.useState<View>("home");
   const [listings, setListings] = React.useState<Listing[]>(() => readStoredJson<Listing[]>(listingsStorageKey, initialListings));
   const [proposals, setProposals] = React.useState<Proposal[]>(() => readStoredJson<Proposal[]>(proposalsStorageKey, initialProposals));
+  const [supabaseStatus, setSupabaseStatus] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     writeStoredJson(listingsStorageKey, listings);
@@ -1485,8 +1615,57 @@ export function App() {
     writeStoredJson(proposalsStorageKey, proposals);
   }, [proposals]);
 
-  function addListing(listing: Omit<Listing, "id" | "lat" | "lng" | "listedAgo">) {
+  React.useEffect(() => {
+    if (!hasSupabaseConfig() || !supabase) return;
+
+    let cancelled = false;
+    async function loadRemoteData() {
+      const [remoteListings, remoteProposals] = await Promise.all([fetchRemoteListings(), fetchRemoteProposals()]);
+      if (cancelled) return;
+
+      if (remoteListings && remoteProposals) {
+        setListings(remoteListings);
+        setProposals(remoteProposals);
+        setSupabaseStatus(null);
+      } else {
+        setSupabaseStatus("Supabase tables are not ready yet. Run supabase/prototype.sql once.");
+      }
+    }
+
+    loadRemoteData();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function addListing(listing: Omit<Listing, "id" | "lat" | "lng" | "listedAgo">) {
     const point = pinForSuburb(listing.suburb, listings.length + 1);
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("pp_listings")
+        .insert({
+          lat: point.lat,
+          lng: point.lng,
+          note: listing.note,
+          owner_account_id: currentAccount?.id ?? null,
+          price_range: listing.range,
+          property_type: listing.type,
+          size: listing.size,
+          suburb: listing.suburb,
+          timing: listing.timing
+        })
+        .select("id,suburb,property_type,size,price_range,timing,note,lat,lng,created_at")
+        .single();
+
+      if (error) {
+        setSupabaseStatus("Could not save listing to Supabase. Run supabase/prototype.sql once.");
+        return;
+      }
+
+      setListings((current) => [remoteListingToListing(data as RemoteListingRow), ...current]);
+      return;
+    }
+
     setListings((current) => [
       ...current,
       {
@@ -1499,7 +1678,30 @@ export function App() {
     ]);
   }
 
-  function addProposal(proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) {
+  async function addProposal(proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) {
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("pp_proposals")
+        .insert({
+          agency: currentAccount?.agency || "Private Pitch Realty",
+          agent_account_id: currentAccount?.id ?? null,
+          agent_name: currentAccount?.name || "Agent",
+          listing_id: proposal.listingId,
+          pitch: proposal.pitch,
+          status: "Submitted"
+        })
+        .select("id,listing_id,agent_name,agency,status,pitch,created_at")
+        .single();
+
+      if (error) {
+        setSupabaseStatus("Could not save proposal to Supabase. Run supabase/prototype.sql once.");
+        return;
+      }
+
+      setProposals((current) => [remoteProposalToProposal(data as RemoteProposalRow), ...current]);
+      return;
+    }
+
     setProposals((current) => [
       ...current,
       {
@@ -1525,11 +1727,11 @@ export function App() {
   }
 
   if (view === "owner") {
-    return <OwnerDashboard listings={listings} proposals={proposals} onAddListing={addListing} onHome={() => setView("home")} />;
+    return <OwnerDashboard listings={listings} proposals={proposals} onAddListing={addListing} onHome={() => setView("home")} supabaseStatus={supabaseStatus} />;
   }
 
   if (view === "agent") {
-    return <AgentDashboard listings={listings} proposals={proposals} onAddProposal={addProposal} onHome={() => setView("home")} />;
+    return <AgentDashboard listings={listings} proposals={proposals} onAddProposal={addProposal} onHome={() => setView("home")} supabaseStatus={supabaseStatus} />;
   }
 
   return <HomePage onLogin={() => setView("login")} />;

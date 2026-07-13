@@ -1510,6 +1510,17 @@ footer a:hover {
   padding: 24px;
 }
 
+.pp-status-banner {
+  border: 1px solid rgba(181, 139, 53, 0.24);
+  border-radius: 8px;
+  background: rgba(255, 247, 225, 0.88);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+}
+
 .pp-panel {
   display: grid;
   grid-template-columns: minmax(260px, 0.64fr) minmax(0, 1.36fr);

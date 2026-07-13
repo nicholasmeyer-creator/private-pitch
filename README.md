@@ -23,7 +23,7 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-Demo mode is enabled by default. Add real Supabase values to `.env.local` when the live backend is ready.
+Add real Supabase values to `.env.local` before testing account creation, listing saves, and proposal saves.
 
 ## Main Screens
 
@@ -37,14 +37,11 @@ Demo mode is enabled by default. Add real Supabase values to `.env.local` when t
 ## Supabase Setup
 
 1. Create a Supabase project.
-2. Run `supabase/schema.sql` in the SQL editor.
-3. Add these variables to `.env.local`:
+2. For the working prototype, run `supabase/prototype.sql` in the SQL editor.
+3. For the fuller future production schema, keep `supabase/schema.sql` as the longer privacy/RLS blueprint.
+4. Add these variables to `.env.local`:
 
 ```bash
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
-NEXT_PUBLIC_DEMO_MODE=false
 VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
 VITE_DEMO_MODE=false
