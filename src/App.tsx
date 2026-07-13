@@ -810,20 +810,18 @@ function AgentSearchBar({
   displayMode: DisplayMode;
   setDisplayMode: (mode: DisplayMode) => void;
 }) {
-  const [query, setQuery] = React.useState(searchSuburb.name);
+  const [query, setQuery] = React.useState("");
   const [suggestions, setSuggestions] = React.useState<SuburbSuggestion[]>([]);
   const [isOpen, setIsOpen] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
-
-  React.useEffect(() => {
-    setQuery(searchSuburb.name);
-  }, [searchSuburb.name]);
+  const [hasTyped, setHasTyped] = React.useState(false);
 
   React.useEffect(() => {
     let cancelled = false;
     const handle = window.setTimeout(async () => {
-      if (query.trim().length < 2) {
+      if (!hasTyped || query.trim().length < 2) {
         setSuggestions([]);
+        setIsOpen(false);
         return;
       }
 
@@ -849,7 +847,7 @@ function AgentSearchBar({
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query]);
+  }, [hasTyped, query]);
 
   return (
     <div className="pp-searchbar">
@@ -859,10 +857,13 @@ function AgentSearchBar({
           autoComplete="off"
           onBlur={() => window.setTimeout(() => setIsOpen(false), 140)}
           onChange={(event) => {
+            setHasTyped(true);
             setQuery(event.target.value);
             setIsOpen(true);
           }}
-          onFocus={() => setIsOpen(true)}
+          onFocus={() => {
+            if (hasTyped && query.trim().length >= 2) setIsOpen(true);
+          }}
           placeholder="Search any suburb in South Africa"
           value={query}
         />
@@ -877,6 +878,7 @@ function AgentSearchBar({
                 onClick={() => {
                   setSearchSuburb(suggestion);
                   setQuery(suggestion.name);
+                  setHasTyped(false);
                   setIsOpen(false);
                 }}
               >
@@ -1231,7 +1233,6 @@ function ListingDetail({
         <div><strong>Proposals</strong><span>{count}</span></div>
       </div>
       <p>{listing.note}</p>
-      <div className="privacy-reminder">Hidden: owner name, phone, email, exact address, street number, and real map pin.</div>
       {role === "agent" && onSubmitProposal ? (
         <form
           className="pp-proposal-form"
