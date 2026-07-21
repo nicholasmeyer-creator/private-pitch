@@ -7,7 +7,7 @@ type AgentTab = "proposals" | "map";
 type DisplayMode = "map" | "list";
 type AuthMode = "login" | "signup";
 
-type IconName = "briefcase" | "home" | "lock" | "map" | "message" | "search" | "shield" | "users";
+type IconName = "briefcase" | "eye" | "eyeOff" | "home" | "lock" | "map" | "message" | "search" | "shield" | "users";
 
 type Suburb = {
   name: string;
@@ -65,6 +65,8 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
 
   const paths: Record<IconName, React.ReactNode> = {
     briefcase: <><path d="M9 7V5.8A1.8 1.8 0 0 1 10.8 4h2.4A1.8 1.8 0 0 1 15 5.8V7" /><path d="M5 7h14v11.5A1.5 1.5 0 0 1 17.5 20h-11A1.5 1.5 0 0 1 5 18.5V7Z" /><path d="M5 12h14" /></>,
+    eye: <><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" /><circle cx="12" cy="12" r="3" /></>,
+    eyeOff: <><path d="m3 3 18 18" /><path d="M10.7 5.2A10.9 10.9 0 0 1 12 5c6 0 9.5 7 9.5 7a16.6 16.6 0 0 1-3.1 3.9" /><path d="M6.4 6.8C3.9 8.6 2.5 12 2.5 12s3.5 7 9.5 7a9.4 9.4 0 0 0 4.1-.9" /><path d="M9.9 9.9A3 3 0 0 0 14.1 14.1" /></>,
     home: <><path d="M4 10.5 12 4l8 6.5" /><path d="M6 9.5V20h12V9.5" /><path d="M10 20v-6h4v6" /></>,
     lock: <><path d="M7 10V8a5 5 0 0 1 10 0v2" /><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M12 14v2" /></>,
     map: <><path d="M9 18 3 21V6l6-3 6 3 6-3v15l-6 3-6-3Z" /><path d="M9 3v15" /><path d="M15 6v15" /></>,
@@ -669,9 +671,26 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
   const [name, setName] = React.useState("");
   const [agency, setAgency] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
   const [authStatus, setAuthStatus] = React.useState<string | null>(null);
   const [authBusy, setAuthBusy] = React.useState(false);
   const isSignup = mode === "signup";
+
+  function authErrorMessage(error: { code?: string; message?: string }) {
+    if (error.code === "23505" || error.message?.toLowerCase().includes("duplicate")) {
+      return "An account already exists for this email. Please sign in.";
+    }
+
+    if (error.message?.toLowerCase().includes("row-level security")) {
+      return "Supabase is blocking this action with Row Level Security. Run the prototype SQL again and choose Run without RLS.";
+    }
+
+    if (error.message?.toLowerCase().includes("could not find the table")) {
+      return "Supabase tables are missing. Run the prototype SQL setup first, then try again.";
+    }
+
+    return error.message ? `Supabase error: ${error.message}` : "Supabase could not complete this request. Please try again.";
+  }
 
   return (
     <main className="pp-login-page">
@@ -738,7 +757,7 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
                   .single();
 
                 if (error) {
-                  setAuthStatus("Supabase is not ready yet. Run the prototype SQL setup first, then try again.");
+                  setAuthStatus(authErrorMessage(error));
                   setAuthBusy(false);
                   return;
                 }
@@ -764,7 +783,7 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
                 .maybeSingle();
 
               if (error) {
-                setAuthStatus("Supabase is not ready yet. Run the prototype SQL setup first, then try again.");
+                setAuthStatus(authErrorMessage(error));
                 setAuthBusy(false);
                 return;
               }
@@ -802,7 +821,16 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
           </label>
           <label>
             Password
-            <input value={password} onChange={(event) => setPassword(event.target.value)} placeholder={isSignup ? "Create a password" : "Enter your password"} type="password" />
+            <span className="password-field">
+              <input value={password} onChange={(event) => setPassword(event.target.value)} placeholder={isSignup ? "Create a password" : "Enter your password"} type={showPassword ? "text" : "password"} />
+              <button
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                type="button"
+                onClick={() => setShowPassword((current) => !current)}
+              >
+                <Icon name={showPassword ? "eyeOff" : "eye"} />
+              </button>
+            </span>
           </label>
           {authStatus && <p className="save-message">{authStatus}</p>}
           <button className="button" type="submit" disabled={authBusy}>{authBusy ? "Please wait..." : isSignup ? "Create account" : "Sign in"}</button>

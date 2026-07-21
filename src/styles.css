@@ -1431,6 +1431,42 @@ footer a:hover {
   padding: 11px 13px;
 }
 
+.password-field {
+  position: relative;
+  display: block;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 44px !important;
+}
+
+.password-field button {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.password-field button:hover {
+  background: rgba(36, 92, 69, 0.08);
+  color: var(--fern);
+}
+
+.password-field svg {
+  width: 18px;
+  height: 18px;
+}
+
 .pp-login-card .auth-form .button,
 .pp-login-card .auth-form .ghost-button {
   min-height: 42px;
