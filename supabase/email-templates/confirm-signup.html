@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Confirm your Private Pitch email</title>
+  </head>
+  <body style="margin:0;background:#f6f4ee;color:#14201b;font-family:Arial,Helvetica,sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f4ee;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #ded8cc;border-radius:18px;overflow:hidden;">
+            <tr>
+              <td style="padding:28px 28px 8px;">
+                <table role="presentation" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td style="width:42px;height:42px;border-radius:10px;background:#0f1b16;color:#ffffff;text-align:center;font-size:22px;font-weight:700;">P</td>
+                    <td style="padding-left:12px;font-size:20px;font-weight:700;color:#14201b;">Private Pitch</td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px 28px 8px;">
+                <h1 style="margin:0 0 12px;font-size:28px;line-height:1.15;color:#14201b;">Confirm your email address</h1>
+                <p style="margin:0;font-size:16px;line-height:1.6;color:#68716c;">
+                  Thanks for creating a Private Pitch account. Confirm your email address to finish setting up your secure workspace.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px 28px 10px;">
+                <a href="{{ .ConfirmationURL }}" style="display:block;background:#246044;color:#ffffff;text-decoration:none;text-align:center;border-radius:10px;padding:14px 20px;font-size:16px;font-weight:700;">
+                  Confirm email address
+                </a>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:10px 28px 24px;">
+                <p style="margin:0;font-size:14px;line-height:1.6;color:#68716c;">
+                  If the button does not work, copy and paste this secure link into your browser:
+                </p>
+                <p style="margin:10px 0 0;font-size:13px;line-height:1.5;color:#246044;word-break:break-all;">
+                  {{ .ConfirmationURL }}
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="border-top:1px solid #e6e0d6;padding:18px 28px 24px;">
+                <p style="margin:0;font-size:13px;line-height:1.6;color:#87908a;">
+                  If you did not create a Private Pitch account, you can safely ignore this email.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

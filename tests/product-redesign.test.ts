@@ -26,9 +26,16 @@ describe("authenticated product redesign guardrails", () => {
 
   it("keeps property value as a future integration notice, not a fake calculator", () => {
     const createListing = componentSource("CreateListingPanel");
+    expect(createListing).toContain("Get an estimated property value");
+    expect(createListing).toContain("Use your location and property details to get an estimated value range.");
+    expect(createListing).toContain("This is an indicative estimate, not a formal property valuation.");
     expect(createListing).toContain("Get property value");
     expect(createListing).toContain("handlePropertyValueRequest");
-    expect(createListing).toContain("Property valuation will be available once the valuation service is connected.");
+    expect(createListing.indexOf("property-value-action")).toBeLessThan(createListing.indexOf("Price range"));
+    expect(createListing).toContain('type="button" onClick={handlePropertyValueRequest}');
+    expect(createListing).toContain("Estimated value not available yet");
+    expect(createListing).not.toContain("future valuation API");
+    expect(createListing).not.toContain("once the valuation service is connected");
     expect(appSource).not.toContain("calculateEstimate");
   });
 

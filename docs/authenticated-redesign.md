@@ -66,11 +66,19 @@ Suggested source to assess before import: OpenStreetMap-derived administrative/l
 
 The standalone fake valuation workflow has been removed.
 
-Inside Add Property, the secondary `Get property value` button calls `handlePropertyValueRequest`. That function currently opens a small notice:
+Inside Add Property, the `Get property value` action appears before the editable Price Range field and calls `handlePropertyValueRequest`. The homeowner-facing action uses benefit-led copy:
 
-`Property valuation will be available once the valuation service is connected.`
+`Get an estimated property value`
 
-No fake valuation is calculated, stored, seeded, or displayed. The future client API call should be connected inside `handlePropertyValueRequest`.
+`Use your location and property details to get an estimated value range. We’ll add the suggested range to the Price Range field for you to review and adjust before publishing.`
+
+`This is an indicative estimate, not a formal property valuation.`
+
+The current placeholder notice says:
+
+`Estimated value not available yet`
+
+No fake valuation is calculated, stored, seeded, or displayed. The future client API call should be connected inside `handlePropertyValueRequest`; when connected, it should return low and high values that populate the existing Price Range text field for homeowner review.
 
 ## Proposal state handling
 

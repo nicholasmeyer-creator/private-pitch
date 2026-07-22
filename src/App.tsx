@@ -7,6 +7,10 @@ type OwnerTab = "overview" | "properties" | "create" | "map" | "proposals" | "no
 type AgentTab = "overview" | "opportunities" | "map" | "proposals" | "notifications" | "profile" | "settings";
 type DisplayMode = "map" | "list";
 type AuthMode = "login" | "signup";
+type ConfirmationState = {
+  email: string;
+  resendMessage?: string;
+};
 
 type IconName = "briefcase" | "eye" | "eyeOff" | "home" | "lock" | "map" | "message" | "search" | "shield" | "users";
 
@@ -85,6 +89,7 @@ type PrototypeAccount = {
   agency?: string;
   email: string;
   name: string;
+  onboardingComplete?: boolean;
   password?: string;
   role: Role;
 };
@@ -432,6 +437,15 @@ type RemoteSuburbSearchRow = {
   slug?: string | null;
 };
 
+type RemoteAccountRow = {
+  agency?: string | null;
+  email: string;
+  id: string;
+  name: string;
+  onboarding_complete?: boolean | null;
+  role: Role;
+};
+
 function readStoredJson<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
 
@@ -450,6 +464,52 @@ function writeStoredJson<T>(key: string, value: T) {
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
+}
+
+function authRedirectUrl() {
+  if (typeof window === "undefined") return undefined;
+  return `${window.location.origin}/`;
+}
+
+function authErrorMessage(error: { code?: string; message?: string }, context: "callback" | "login" | "resend" | "signup" = "signup") {
+  const message = error.message?.toLowerCase() ?? "";
+
+  if (error.code === "23505" || message.includes("duplicate") || message.includes("already registered") || message.includes("already exists")) {
+    return "An account already exists for this email. Please sign in.";
+  }
+
+  if (message.includes("invalid login") || message.includes("invalid credentials")) {
+    return "We could not sign you in. Check your email and password, then try again.";
+  }
+
+  if (message.includes("email not confirmed") || message.includes("not confirmed")) {
+    return "Please confirm your email address before signing in.";
+  }
+
+  if (message.includes("weak password") || message.includes("password")) {
+    return "Please use a stronger password and try again.";
+  }
+
+  if (message.includes("invalid email")) {
+    return "Please enter a valid email address.";
+  }
+
+  if (message.includes("rate limit") || message.includes("too many")) {
+    return "Please wait a moment before trying again.";
+  }
+
+  if (message.includes("expired") || message.includes("invalid token") || message.includes("invalid link")) {
+    return "This confirmation link is no longer valid. Request a new confirmation email and try again.";
+  }
+
+  if (message.includes("fetch") || message.includes("network")) {
+    return "We could not connect right now. Check your internet connection and try again.";
+  }
+
+  if (context === "login") return "We could not sign you in right now. Please try again.";
+  if (context === "resend") return "We could not resend the confirmation email right now. Please try again.";
+  if (context === "callback") return "We could not confirm this email link. Please request a new confirmation email.";
+  return "We could not create your account right now. Please try again.";
 }
 
 function loadAccounts() {
@@ -517,6 +577,28 @@ function remoteProposalToProposal(row: RemoteProposalRow): Proposal {
     viewedAt: row.viewed_at ?? undefined,
     pitch: row.pitch
   };
+}
+
+function remoteAccountToAccount(row: RemoteAccountRow): PrototypeAccount {
+  return {
+    agency: row.agency ?? undefined,
+    email: row.email,
+    id: row.id,
+    name: row.name,
+    onboardingComplete: row.onboarding_complete ?? false,
+    role: row.role
+  };
+}
+
+async function fetchRemoteAccount(userId: string) {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("pp_accounts")
+    .select("id,email,role,name,agency,onboarding_complete")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? remoteAccountToAccount(data as RemoteAccountRow) : null;
 }
 
 async function fetchRemoteListings(role: Role | "public" | null) {
@@ -954,7 +1036,15 @@ function HomePage({ onLogin }: { onLogin: () => void }) {
   );
 }
 
-function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (account: PrototypeAccount) => void }) {
+function LoginScreen({
+  initialStatus,
+  onHome,
+  onComplete
+}: {
+  initialStatus?: string | null;
+  onHome: () => void;
+  onComplete: (account: PrototypeAccount) => void;
+}) {
   const [mode, setMode] = React.useState<AuthMode>("login");
   const [role, setRole] = React.useState<Role>("owner");
   const [email, setEmail] = React.useState("");
@@ -964,22 +1054,88 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
   const [showPassword, setShowPassword] = React.useState(false);
   const [authStatus, setAuthStatus] = React.useState<string | null>(null);
   const [authBusy, setAuthBusy] = React.useState(false);
+  const [confirmation, setConfirmation] = React.useState<ConfirmationState | null>(null);
+  const [resendBusy, setResendBusy] = React.useState(false);
+  const confirmationHeadingRef = React.useRef<HTMLHeadingElement | null>(null);
   const isSignup = mode === "signup";
 
-  function authErrorMessage(error: { code?: string; message?: string }) {
-    if (error.code === "23505" || error.message?.toLowerCase().includes("duplicate")) {
-      return "An account already exists for this email. Please sign in.";
-    }
+  React.useEffect(() => {
+    if (initialStatus) setAuthStatus(initialStatus);
+  }, [initialStatus]);
 
-    if (error.message?.toLowerCase().includes("row-level security")) {
-      return "Supabase is blocking this action with Row Level Security. Run the latest Supabase setup SQL, then try again.";
-    }
+  React.useEffect(() => {
+    if (confirmation) confirmationHeadingRef.current?.focus();
+  }, [confirmation]);
 
-    if (error.message?.toLowerCase().includes("could not find the table")) {
-      return "Supabase tables are missing. Run the latest Supabase setup SQL first, then try again.";
-    }
+  async function resendConfirmationEmail() {
+    if (!confirmation || !supabase) return;
+    setResendBusy(true);
+    setConfirmation((current) => current ? { email: current.email } : current);
 
-    return error.message ? `Supabase error: ${error.message}` : "Supabase could not complete this request. Please try again.";
+    const { error } = await supabase.auth.resend({
+      email: confirmation.email,
+      type: "signup",
+      options: {
+        emailRedirectTo: authRedirectUrl()
+      }
+    });
+
+    setResendBusy(false);
+    setConfirmation((current) => current ? {
+      ...current,
+      resendMessage: error ? authErrorMessage(error, "resend") : "Confirmation email sent again."
+    } : current);
+  }
+
+  if (confirmation) {
+    return (
+      <main className="pp-login-page">
+        <BrandButton onClick={onHome} />
+        <section className="pp-login-card pp-confirmation-card" aria-live="polite">
+          <span className="pp-login-icon"><Icon name="message" /></span>
+          <h1 ref={confirmationHeadingRef} tabIndex={-1}>Please check your email</h1>
+          <div className="confirmation-copy">
+            <p>Please check your email to confirm your email address.</p>
+            <p>
+              We sent a confirmation link to <strong>{confirmation.email}</strong>. Open the email and select Confirm
+              email address to finish creating your Private Pitch account.
+            </p>
+            <p>You can close this page after confirming your email.</p>
+          </div>
+          {confirmation.resendMessage ? <p className="save-message">{confirmation.resendMessage}</p> : null}
+          <div className="confirmation-actions">
+            <button className="button" type="button" onClick={resendConfirmationEmail} disabled={resendBusy}>
+              {resendBusy ? "Sending..." : "Resend confirmation email"}
+            </button>
+            <button
+              className="ghost-button full"
+              type="button"
+              onClick={() => {
+                setConfirmation(null);
+                setAuthStatus(null);
+                setEmail("");
+                setPassword("");
+                setMode("signup");
+              }}
+            >
+              Use a different email address
+            </button>
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => {
+                setConfirmation(null);
+                setAuthStatus(null);
+                setPassword("");
+                setMode("login");
+              }}
+            >
+              Back to sign in
+            </button>
+          </div>
+        </section>
+      </main>
+    );
   }
 
   return (
@@ -1023,6 +1179,7 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
                 agency: role === "agent" ? agency.trim() || "Private Pitch Realty" : undefined,
                 email: normalizedEmail,
                 name: name.trim() || (role === "owner" ? "Property owner" : "Agent"),
+                onboardingComplete: false,
                 password,
                 role
               };
@@ -1032,6 +1189,7 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
                   email: account.email,
                   password: account.password ?? "",
                   options: {
+                    emailRedirectTo: authRedirectUrl(),
                     data: {
                       agency: account.agency ?? null,
                       name: account.name,
@@ -1041,52 +1199,37 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
                 });
 
                 if (authError) {
-                  setAuthStatus(authErrorMessage(authError));
+                  setAuthStatus(authErrorMessage(authError, "signup"));
                   setAuthBusy(false);
+                  return;
+                }
+
+                if (!authData.session) {
+                  setPassword("");
+                  setAuthBusy(false);
+                  setConfirmation({ email: account.email });
                   return;
                 }
 
                 const userId = authData.user?.id;
                 if (!userId) {
-                  setAuthStatus("Supabase created the account but did not return a user session. Check email confirmation settings for this prototype.");
+                  setAuthStatus("Your account was created, but your workspace is still being prepared. Please sign in again in a moment.");
                   setAuthBusy(false);
                   return;
                 }
 
-                const { data: existingProfile, error: profileError } = await supabase
-                  .from("pp_accounts")
-                  .select("id,email,role,name,agency")
-                  .eq("id", userId)
-                  .maybeSingle();
-
-                if (profileError) {
-                  setAuthStatus(authErrorMessage(profileError));
-                  setAuthBusy(false);
-                  return;
-                }
-
-                if (existingProfile) {
-                  account = existingProfile as PrototypeAccount;
-                } else {
-                  const { data, error } = await supabase
-                    .from("pp_accounts")
-                    .insert({
-                      id: userId,
-                      agency: account.agency ?? null,
-                      email: account.email,
-                      name: account.name,
-                      role: account.role
-                    })
-                    .select("id,email,role,name,agency")
-                    .single();
-
-                  if (error) {
-                    setAuthStatus(authErrorMessage(error));
+                try {
+                  const confirmedAccount = await fetchRemoteAccount(userId);
+                  if (!confirmedAccount) {
+                    setAuthStatus("Your account was created, but your workspace is still being prepared. Please sign in again in a moment.");
                     setAuthBusy(false);
                     return;
                   }
-
-                  account = data as PrototypeAccount;
+                  account = confirmedAccount;
+                } catch (error) {
+                  setAuthStatus(authErrorMessage(error as { code?: string; message?: string }, "signup"));
+                  setAuthBusy(false);
+                  return;
                 }
               }
 
@@ -1112,54 +1255,30 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
               });
 
               if (authError) {
-                setAuthStatus(authErrorMessage(authError));
+                setAuthStatus(authErrorMessage(authError, "login"));
                 setAuthBusy(false);
                 return;
               }
 
               const userId = authData.user?.id;
               if (!userId) {
-                setAuthStatus("Supabase signed in, but no user profile was returned.");
+                setAuthStatus("We could not find your Private Pitch workspace. Please sign in again in a moment.");
                 setAuthBusy(false);
                 return;
               }
 
-              const { data, error } = await supabase
-                .from("pp_accounts")
-                .select("id,email,role,name,agency")
-                .eq("id", userId)
-                .maybeSingle();
-
-              if (error) {
-                setAuthStatus(authErrorMessage(error));
+              try {
+                account = await fetchRemoteAccount(userId);
+              } catch (error) {
+                setAuthStatus(authErrorMessage(error as { code?: string; message?: string }, "login"));
                 setAuthBusy(false);
                 return;
               }
 
-              account = data as PrototypeAccount | null;
               if (!account) {
-                const metadata = authData.user.user_metadata ?? {};
-                const fallbackAccount: PrototypeAccount = {
-                  agency: typeof metadata.agency === "string" ? metadata.agency : undefined,
-                  email: normalizedEmail,
-                  id: userId,
-                  name: typeof metadata.name === "string" ? metadata.name : "Private Pitch user",
-                  role: metadata.role === "agent" ? "agent" : "owner"
-                };
-
-                const { data: createdAccount, error: createError } = await supabase
-                  .from("pp_accounts")
-                  .insert(fallbackAccount)
-                  .select("id,email,role,name,agency")
-                  .single();
-
-                if (createError) {
-                  setAuthStatus(authErrorMessage(createError));
-                  setAuthBusy(false);
-                  return;
-                }
-
-                account = createdAccount as PrototypeAccount;
+                setAuthStatus("Your account is active, but your workspace is still being prepared. Please contact support if this continues.");
+                setAuthBusy(false);
+                return;
               }
             }
 
@@ -1207,7 +1326,7 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
           {authStatus && <p className="save-message">{authStatus}</p>}
           <button className="button" type="submit" disabled={authBusy}>{authBusy ? "Please wait..." : isSignup ? "Create account" : "Sign in"}</button>
           <p className="auth-switch">
-            {isSignup ? "Already have an account?" : "Need an account?"}
+            <span>{isSignup ? "Already have an account?" : "Need an account?"}</span>
             <button
               type="button"
               onClick={() => {
@@ -1231,6 +1350,8 @@ function AppHeader({ role, onHome }: { role: Role; onHome: () => void }) {
       <BrandButton onClick={onHome} />
       <div className="pp-header-meta">
         <span>{role === "owner" ? "Property owner workspace" : role === "agent" ? "Agent workspace" : "Admin workspace"}</span>
+        <button className="pp-header-icon" aria-label="Notifications" type="button"><Icon name="message" /></button>
+        <button className="pp-user-menu" type="button">{role === "owner" ? "Owner" : role === "agent" ? "Agent" : "Admin"}</button>
         <button className="ghost-button" type="button" onClick={onHome}>View website</button>
       </div>
     </header>
@@ -1259,21 +1380,26 @@ function SidebarTabs<T extends string>({
 }
 
 function OwnerDashboard({
+  account,
   listings,
   proposals,
   onAddListing,
+  onCompleteOnboarding,
   onHome,
   onUpdateProposal,
   supabaseStatus
 }: {
+  account: PrototypeAccount | null;
   listings: Listing[];
   proposals: Proposal[];
   onAddListing: (listing: ListingInput) => boolean | Promise<boolean>;
+  onCompleteOnboarding: () => Promise<boolean>;
   onHome: () => void;
   onUpdateProposal: (proposalId: string, status: Proposal["status"]) => boolean | Promise<boolean>;
   supabaseStatus?: string | null;
 }) {
   const [tab, setTab] = React.useState<OwnerTab>("overview");
+  const [onboardingOpen, setOnboardingOpen] = React.useState(false);
   const latestSuburb = listings[listings.length - 1]?.suburb ?? "Claremont";
   const activeListings = listings.filter((listing) => listing.status === "active");
   const navItems: Array<{ id: OwnerTab; label: string; icon: IconName }> = [
@@ -1285,6 +1411,18 @@ function OwnerDashboard({
     { id: "notifications", label: "Notifications", icon: "message" },
     { id: "settings", label: "Account settings", icon: "lock" }
   ];
+
+  React.useEffect(() => {
+    if (account?.role === "owner" && account.onboardingComplete !== true) {
+      setOnboardingOpen(true);
+    }
+  }, [account?.role, account?.onboardingComplete]);
+
+  async function completeOnboarding(destination: "create" | "properties" | "overview") {
+    setOnboardingOpen(false);
+    await onCompleteOnboarding();
+    setTab(destination);
+  }
 
   return (
     <div className="pp-app-shell">
@@ -1299,9 +1437,162 @@ function OwnerDashboard({
           {tab === "map" ? <OwnerMapPage listings={activeListings} proposals={proposals} selectedSuburb={latestSuburb} onAddProperty={() => setTab("create")} /> : null}
           {tab === "proposals" ? <OwnerProposalWorkspace listings={listings} proposals={proposals} onUpdateProposal={onUpdateProposal} /> : null}
           {tab === "notifications" ? <NotificationsPanel items={ownerNotifications(proposals)} /> : null}
-          {tab === "settings" ? <SettingsPanel role="owner" /> : null}
+          {tab === "settings" ? <SettingsPanel role="owner" onOpenOnboarding={() => setOnboardingOpen(true)} /> : null}
         </main>
       </div>
+      {onboardingOpen ? (
+        <HomeownerOnboardingDialog
+          hasListings={listings.length > 0}
+          onDismiss={() => completeOnboarding("overview")}
+          onExplore={() => completeOnboarding("overview")}
+          onPrimary={() => completeOnboarding(listings.length > 0 ? "properties" : "create")}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+const homeownerOnboardingSteps: Array<{
+  body: string;
+  eyebrow: string;
+  heading: string;
+  icon: IconName;
+  support?: string;
+  comparison?: {
+    canSee: string[];
+    cannotSee: string[];
+  };
+}> = [
+  {
+    body: "Create a private property brief and invite estate agents to pitch for the opportunity before you decide who to speak to.",
+    eyebrow: "WELCOME TO PRIVATE PITCH",
+    heading: "Sell privately before going public",
+    icon: "home",
+    support: "You can explore your options without placing your home on the open market."
+  },
+  {
+    body: "Agents see the suburb, property details, expected price range and selling timeline. They do not see your exact address or personal contact information.",
+    comparison: {
+      canSee: ["Suburb", "Property type and features", "Approximate map marker", "Expected price range", "Selling timeline"],
+      cannotSee: ["Your name", "Phone number", "Email address", "Street address", "Exact property location"]
+    },
+    eyebrow: "YOUR PRIVACY",
+    heading: "Your exact details remain hidden",
+    icon: "shield"
+  },
+  {
+    body: "Interested estate agents can submit tailored proposals covering their suggested approach, experience, commission and next steps.",
+    eyebrow: "AGENT PROPOSALS",
+    heading: "Compare how agents would sell your property",
+    icon: "message",
+    support: "Open each proposal, shortlist the strongest options and compare them before making a decision."
+  },
+  {
+    body: "Shortlist, decline or accept proposals at your own pace. Your contact details remain protected until you deliberately choose to continue with an agent.",
+    eyebrow: "YOU DECIDE",
+    heading: "Choose when to take the next step",
+    icon: "users",
+    support: "Start by adding your first property, or explore the homeowner workspace."
+  }
+];
+
+function HomeownerOnboardingDialog({
+  hasListings,
+  onDismiss,
+  onExplore,
+  onPrimary
+}: {
+  hasListings: boolean;
+  onDismiss: () => void;
+  onExplore: () => void;
+  onPrimary: () => void;
+}) {
+  const [stepIndex, setStepIndex] = React.useState(0);
+  const closeButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const step = homeownerOnboardingSteps[stepIndex];
+  const isFinalStep = stepIndex === homeownerOnboardingSteps.length - 1;
+
+  React.useEffect(() => {
+    closeButtonRef.current?.focus();
+  }, []);
+
+  React.useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onDismiss();
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onDismiss]);
+
+  return (
+    <div className="pp-dialog-backdrop" role="presentation">
+      <section
+        aria-describedby="homeowner-onboarding-body"
+        aria-labelledby="homeowner-onboarding-heading"
+        aria-modal="true"
+        className="pp-onboarding-dialog"
+        role="dialog"
+      >
+        <header className="pp-dialog-header">
+          <div>
+            <span className="status-badge">Step {stepIndex + 1} of {homeownerOnboardingSteps.length}</span>
+            <h2>Homeowner guide</h2>
+          </div>
+          <button aria-label="Close onboarding" className="pp-icon-button" ref={closeButtonRef} type="button" onClick={onDismiss}>
+            ×
+          </button>
+        </header>
+
+        <div className="pp-progress-dots" aria-label={`Onboarding progress: step ${stepIndex + 1} of ${homeownerOnboardingSteps.length}`}>
+          {homeownerOnboardingSteps.map((item, index) => (
+            <button
+              aria-label={`Go to step ${index + 1}: ${item.heading}`}
+              className={index === stepIndex ? "active" : ""}
+              key={item.heading}
+              type="button"
+              onClick={() => setStepIndex(index)}
+            />
+          ))}
+        </div>
+
+        <div className="pp-onboarding-content">
+          <div className="pp-onboarding-kicker">
+            <span className="pp-onboarding-icon"><Icon name={step.icon} /></span>
+            <p className="eyebrow">{step.eyebrow}</p>
+          </div>
+          <h3 id="homeowner-onboarding-heading">{step.heading}</h3>
+          <p id="homeowner-onboarding-body">{step.body}</p>
+          {step.support ? <p className="pp-onboarding-support">{step.support}</p> : null}
+          {step.comparison ? (
+            <div className="pp-privacy-compare">
+              <article>
+                <h4>Agents can see</h4>
+                <ul>{step.comparison.canSee.map((item) => <li key={item}>{item}</li>)}</ul>
+              </article>
+              <article>
+                <h4>Agents cannot see</h4>
+                <ul>{step.comparison.cannotSee.map((item) => <li key={item}>{item}</li>)}</ul>
+              </article>
+            </div>
+          ) : null}
+        </div>
+
+        <footer className="pp-dialog-actions">
+          <button className="ghost-button" type="button" onClick={onDismiss}>Skip onboarding</button>
+          <div>
+            <button disabled={stepIndex === 0} type="button" onClick={() => setStepIndex((current) => Math.max(current - 1, 0))}>Back</button>
+            {isFinalStep ? (
+              <>
+                <button type="button" onClick={onExplore}>Explore dashboard</button>
+                <button className="button" type="button" onClick={onPrimary}>{hasListings ? "View my properties" : "Add my first property"}</button>
+              </>
+            ) : (
+              <button className="button" type="button" onClick={() => setStepIndex((current) => Math.min(current + 1, homeownerOnboardingSteps.length - 1))}>Next</button>
+            )}
+          </div>
+        </footer>
+      </section>
     </div>
   );
 }
@@ -1430,7 +1721,7 @@ function OwnerMapPage({
   onAddProperty: () => void;
 }) {
   return (
-    <section className="pp-page-stack">
+    <section className="pp-page-stack pp-map-page">
       <div className="pp-page-head">
         <div>
           <h1>Property map</h1>
@@ -1601,11 +1892,24 @@ function NotificationsPanel({ items }: { items: string[] }) {
   );
 }
 
-function SettingsPanel({ role }: { role: Role }) {
+function SettingsPanel({ role, onOpenOnboarding }: { role: Role; onOpenOnboarding?: () => void }) {
   return (
     <section className="pp-page-stack">
       <div className="pp-page-head"><div><h1>Account settings</h1><p>Manage your {role === "agent" ? "agent" : "owner"} profile details for this prototype.</p></div></div>
-      <div className="pp-empty-state"><h2>Profile settings</h2><p>Full account settings will use Supabase Auth profile fields in the production build.</p></div>
+      <div className="pp-settings-grid">
+        <article className="pp-empty-state">
+          <h2>Profile settings</h2>
+          <p>Full account settings will be connected to each verified Private Pitch profile before production.</p>
+        </article>
+        {role === "owner" ? (
+          <article className="pp-settings-card">
+            <span className="status-badge">Help</span>
+            <h2>Homeowner onboarding</h2>
+            <p>Review how private listings, hidden details, and estate-agent proposals work.</p>
+            <button className="ghost-button" type="button" onClick={onOpenOnboarding}>View onboarding</button>
+          </article>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -1728,10 +2032,17 @@ function CreateListingPanel({
             <p>Use a range if you are still testing the market.</p>
           </div>
           <div className="form-grid">
+            <div className="property-value-action full">
+              <div>
+                <h3>Get an estimated property value</h3>
+                <p>Use your location and property details to get an estimated value range. We’ll add the suggested range to the Price Range field for you to review and adjust before publishing.</p>
+                <small>This is an indicative estimate, not a formal property valuation.</small>
+              </div>
+              <button className="ghost-button property-value-button" type="button" onClick={handlePropertyValueRequest}>Get property value</button>
+            </div>
             <label>Price range<input value={range} onChange={(event) => setRange(event.target.value)} placeholder="R3.4m - R3.8m" /></label>
             <label>Timeline<select value={timing} onChange={(event) => setTiming(event.target.value)}><option>Quietly exploring</option><option>Next 3 months</option><option>This year</option><option>Flexible</option></select></label>
             <label className="full">Note for agents<textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="We are quietly exploring selling and would like to compare agent proposals first." /></label>
-            <button className="ghost-button property-value-button" type="button" onClick={handlePropertyValueRequest}>Get property value</button>
           </div>
         </section>
 
@@ -1741,16 +2052,28 @@ function CreateListingPanel({
             <p>Confirm what agents can see before publishing.</p>
           </div>
           <div className="privacy-summary">
-            <div><strong>Agents can see</strong><span>Suburb, approximate marker, property details, price expectation, timeline, and your public note.</span></div>
-            <div><strong>Agents cannot see</strong><span>Your name, phone, email, street address, street number, or exact property location.</span></div>
+            <article className="privacy-panel can-see">
+              <span className="privacy-panel-icon"><Icon name="eye" /></span>
+              <div className="privacy-panel-content">
+                <strong>Agents can see</strong>
+                <span>Suburb, approximate marker, property details, price expectation, timeline, and your public note.</span>
+              </div>
+            </article>
+            <article className="privacy-panel cannot-see">
+              <span className="privacy-panel-icon"><Icon name="lock" /></span>
+              <div className="privacy-panel-content">
+                <strong>Agents cannot see</strong>
+                <span>Your name, phone, email, street address, street number, or exact property location.</span>
+              </div>
+            </article>
           </div>
         </section>
 
         {valueNoticeOpen ? (
           <div className="integration-notice" role="dialog" aria-modal="false" aria-live="polite">
             <div>
-              <h3>Property valuation not connected yet</h3>
-              <p>Property valuation will be available once the valuation service is connected.</p>
+              <h3>Estimated value not available yet</h3>
+              <p>You can still enter your own Price Range and adjust it before publishing.</p>
             </div>
             <button className="ghost-button" type="button" onClick={() => setValueNoticeOpen(false)}>Close</button>
           </div>
@@ -2079,7 +2402,7 @@ function AgentProfilePanel() {
         <label>Years of experience<input inputMode="numeric" placeholder="8" /></label>
         <label>Areas served<input placeholder="Claremont, Newlands, Rondebosch" /></label>
         <label className="full">Biography<textarea placeholder="Summarise your local experience and approach." /></label>
-        <div className="privacy-reminder full">Profile persistence will be moved to Supabase profile tables with RLS before production.</div>
+        <div className="privacy-reminder full">Profile changes will be saved securely to each verified Private Pitch account before production.</div>
       </form>
     </section>
   );
@@ -2635,6 +2958,7 @@ export function App() {
   const [listings, setListings] = React.useState<Listing[]>(() => readStoredJson<Listing[]>(listingsStorageKey, initialListings));
   const [proposals, setProposals] = React.useState<Proposal[]>(() => readStoredJson<Proposal[]>(proposalsStorageKey, initialProposals));
   const [supabaseStatus, setSupabaseStatus] = React.useState<string | null>(null);
+  const [authNotice, setAuthNotice] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     writeStoredJson(listingsStorageKey, listings);
@@ -2643,6 +2967,65 @@ export function App() {
   React.useEffect(() => {
     writeStoredJson(proposalsStorageKey, proposals);
   }, [proposals]);
+
+  React.useEffect(() => {
+    if (!supabase || typeof window === "undefined") return;
+    const authClient = supabase;
+    const url = new URL(window.location.href);
+    const authCode = url.searchParams.get("code");
+    const hasAuthHash = window.location.hash.includes("access_token") || window.location.hash.includes("refresh_token");
+    if (!authCode && !hasAuthHash) return;
+
+    let cancelled = false;
+    async function confirmAuthCallback() {
+      const { data, error } = authCode
+        ? await authClient.auth.exchangeCodeForSession(authCode)
+        : await authClient.auth.getSession();
+      url.searchParams.delete("code");
+      url.searchParams.delete("type");
+      window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+
+      if (cancelled) return;
+      if (error) {
+        setAuthNotice(authErrorMessage(error, "callback"));
+        setView("login");
+        return;
+      }
+
+      const callbackData = data as { session?: { user?: { id?: string } | null } | null; user?: { id?: string } | null };
+      const userId = callbackData.user?.id ?? callbackData.session?.user?.id;
+      if (!userId) {
+        setAuthNotice("Your email is confirmed, but your workspace is still being prepared. Please sign in again in a moment.");
+        setView("login");
+        return;
+      }
+
+      try {
+        const account = await fetchRemoteAccount(userId);
+        if (!account) {
+          setAuthNotice("Your email is confirmed, but your workspace is still being prepared. Please sign in again in a moment.");
+          setView("login");
+          return;
+        }
+
+        saveAccounts([...loadAccounts().filter((candidate) => candidate.email !== account.email), account]);
+        writeStoredJson(sessionStorageKey, account.email);
+        setCurrentAccount(account);
+        setAuthNotice(null);
+        setSupabaseStatus("Your email has been confirmed. Welcome to Private Pitch.");
+        setView(account.role === "agent" ? "agent" : "owner");
+      } catch (callbackError) {
+        if (cancelled) return;
+        setAuthNotice(authErrorMessage(callbackError as { code?: string; message?: string }, "callback"));
+        setView("login");
+      }
+    }
+
+    confirmAuthCallback();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   React.useEffect(() => {
     if (!hasSupabaseConfig() || !supabase) return;
@@ -2661,7 +3044,7 @@ export function App() {
         if (remoteRole !== "public") setProposals(remoteProposals);
         setSupabaseStatus(null);
       } else {
-        setSupabaseStatus("Supabase tables are not ready yet. Run the latest Supabase setup SQL once.");
+        setSupabaseStatus("Private Pitch is still finishing setup. Please try again shortly.");
       }
     }
 
@@ -2670,6 +3053,33 @@ export function App() {
       cancelled = true;
     };
   }, [currentAccount?.role]);
+
+  async function completeHomeownerOnboarding() {
+    if (!currentAccount || currentAccount.role !== "owner") return false;
+
+    const updatedAccount = { ...currentAccount, onboardingComplete: true };
+    setCurrentAccount(updatedAccount);
+    saveAccounts([...loadAccounts().filter((account) => account.email !== updatedAccount.email), updatedAccount]);
+
+    if (!supabase || !currentAccount.id) return true;
+
+    const { data, error } = await supabase
+      .from("pp_accounts")
+      .update({ onboarding_complete: true })
+      .eq("id", currentAccount.id)
+      .select("id,email,role,name,agency,onboarding_complete")
+      .single();
+
+    if (error) {
+      setSupabaseStatus("Onboarding was dismissed for this session, but the preference could not be saved yet.");
+      return false;
+    }
+
+    const persistedAccount = remoteAccountToAccount(data as RemoteAccountRow);
+    setCurrentAccount(persistedAccount);
+    saveAccounts([...loadAccounts().filter((account) => account.email !== persistedAccount.email), persistedAccount]);
+    return true;
+  }
 
   async function addListing(listing: ListingInput) {
     let point;
@@ -2723,7 +3133,7 @@ export function App() {
             .single();
 
           if (fallback.error) {
-            setSupabaseStatus("Could not save listing to Supabase. Run the latest Supabase setup SQL once.");
+            setSupabaseStatus("We could not save this listing right now. Please try again shortly.");
             return false;
           }
 
@@ -2731,7 +3141,7 @@ export function App() {
           return true;
         }
 
-        setSupabaseStatus(`Could not save listing to Supabase: ${error.message}`);
+        setSupabaseStatus("We could not save this listing right now. Please try again shortly.");
         return false;
       }
 
@@ -2786,7 +3196,7 @@ export function App() {
         .single();
 
       if (error) {
-        setSupabaseStatus("Could not save proposal to Supabase. Run the latest Supabase setup SQL once.");
+        setSupabaseStatus("We could not save this proposal right now. Please try again shortly.");
         return;
       }
 
@@ -2830,7 +3240,7 @@ export function App() {
       });
       if (error) {
         setProposals(previousProposals);
-        setSupabaseStatus(`Could not update proposal: ${error.message}`);
+        setSupabaseStatus("We could not update this proposal right now. Please try again shortly.");
         return false;
       }
 
@@ -2845,8 +3255,10 @@ export function App() {
   if (view === "login") {
     return (
       <LoginScreen
+        initialStatus={authNotice}
         onHome={() => setView("home")}
         onComplete={(account) => {
+          setAuthNotice(null);
           setCurrentAccount(account);
           setView(account.role);
         }}
@@ -2855,7 +3267,7 @@ export function App() {
   }
 
   if (view === "owner") {
-    return <OwnerDashboard listings={listings} proposals={proposals} onAddListing={addListing} onHome={() => setView("home")} onUpdateProposal={updateProposalStatus} supabaseStatus={supabaseStatus} />;
+    return <OwnerDashboard account={currentAccount} listings={listings} proposals={proposals} onAddListing={addListing} onCompleteOnboarding={completeHomeownerOnboarding} onHome={() => setView("home")} onUpdateProposal={updateProposalStatus} supabaseStatus={supabaseStatus} />;
   }
 
   if (view === "agent") {
