@@ -31,15 +31,16 @@ Add real Supabase values to `.env.local` before testing account creation, listin
 - Public landing page with owner and agent sign-up paths
 - Owner sign-up and onboarding flow
 - Agent sign-up and onboarding flow
-- Owner dashboard, anonymous listing flow, proposal inbox, safe chat placeholder
-- Agent anonymous feed, proposal builder, wallet/pipeline, safe chat placeholder
+- Owner dashboard, searchable suburb listing flow, proposal inbox, and property map
+- Agent opportunities, proposal builder, submitted proposals, and profile
 
 ## Supabase Setup
 
 1. Create a Supabase project.
-2. For the working prototype, run `supabase/prototype.sql` in the SQL editor.
-3. For the fuller future production schema, keep `supabase/schema.sql` as the longer privacy/RLS blueprint.
-4. Add these variables to `.env.local`:
+2. For the working authenticated prototype, run `supabase/prototype.sql` in the SQL editor.
+3. Apply `supabase/migrations/202607220001_harden_public_access.sql` after the prototype setup to harden grants, RLS policies, public listing access, and proposal status transitions.
+4. For the fuller future production schema, keep `supabase/schema.sql` as the longer privacy/RLS blueprint.
+5. Add these variables to `.env.local`:
 
 ```bash
 VITE_SUPABASE_URL=
@@ -48,6 +49,14 @@ VITE_DEMO_MODE=false
 ```
 
 The schema separates anonymous listing data from sensitive owner data. Agents should use anonymous cards and never query exact address or owner contact fields before unlock.
+
+See `docs/authenticated-prototype.md` for the owner signup, agent signup, listing, and proposal test flow.
+See `docs/authenticated-redesign.md` for the authenticated design system, suburb search architecture, and `Get property value` integration boundary.
+Run `supabase/tests/security_audit.sql` against a local Supabase database after the hardening migration to review final grants, policies, RPC privileges, and safe listing columns.
+
+## Map Architecture
+
+See `docs/map-architecture.md` for the OpenStreetMap/CARTO map layers, supported suburb coverage, anonymous pin generation, attribution, and production notes. Google Maps is not used and no Google API key is required.
 
 ## Privacy Rules Implemented
 
@@ -71,7 +80,7 @@ npm run test
 
 - Real payment processing
 - Automated property deed verification
-- Automated valuation API
+- Automated valuation API. The `Get property value` button is prepared for a future client API integration, but no fake valuation is calculated.
 - Full map/geospatial browsing
 - Native mobile app
 - Production-grade identity verification

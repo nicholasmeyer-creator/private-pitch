@@ -1,16 +1,27 @@
 import * as React from "react";
+import { generateAnonymousPin, type ApprovedBounds, type SupportedGeometry } from "@/lib/anonymous-pin";
 import { hasSupabaseConfig, supabase } from "./supabaseClient";
-type Role = "owner" | "agent";
-type View = "home" | "login" | "owner" | "agent";
-type OwnerTab = "create" | "map";
-type AgentTab = "proposals" | "map";
+type Role = "owner" | "agent" | "admin";
+type View = "home" | "login" | "owner" | "agent" | "admin";
+type OwnerTab = "overview" | "properties" | "create" | "map" | "proposals" | "notifications" | "settings";
+type AgentTab = "overview" | "opportunities" | "map" | "proposals" | "notifications" | "profile" | "settings";
 type DisplayMode = "map" | "list";
 type AuthMode = "login" | "signup";
 
 type IconName = "briefcase" | "eye" | "eyeOff" | "home" | "lock" | "map" | "message" | "search" | "shield" | "users";
 
 type Suburb = {
+  active: boolean;
+  bounds?: ApprovedBounds;
+  city: string;
+  countryCode: "ZA";
+  geometry?: SupportedGeometry;
+  geometrySource: string;
+  geometryVersion: string;
+  id: string;
   name: string;
+  province: string;
+  slug: string;
   lookupLabel?: string;
   center: { lat: number; lng: number };
   boundary: Array<{ lat: number; lng: number }>;
@@ -22,7 +33,12 @@ type SuburbSuggestion = Suburb & {
 
 type Listing = {
   id: string;
+  anonymousPinGeneratedAt?: string;
+  anonymousPinStrategy?: string;
+  anonymousPinVersion?: string;
+  status: "active" | "archived" | "closed" | "matched" | "paused";
   suburb: string;
+  suburbId?: string;
   type: string;
   size: string;
   range: string;
@@ -33,12 +49,34 @@ type Listing = {
   lng: number;
 };
 
+type ListingInput = {
+  note: string;
+  range: string;
+  selectedSuburb: Suburb;
+  size: string;
+  suburb: string;
+  suburbId?: string;
+  timing: string;
+  type: string;
+};
+
 type Proposal = {
+  acceptedAt?: string;
   id: string;
   listingId: string;
   agent: string;
   agency: string;
-  status: string;
+  commission?: string;
+  contactShared?: boolean;
+  marketingPlan?: string;
+  status: "Accepted" | "Contact shared" | "Declined" | "New" | "Shortlisted" | "Submitted" | "Viewed" | "Withdrawn";
+  submittedAt?: string;
+  timeline?: string;
+  valuation?: string;
+  experience?: string;
+  viewedAt?: string;
+  shortlistedAt?: string;
+  declinedAt?: string;
   pitch: string;
 };
 
@@ -47,7 +85,7 @@ type PrototypeAccount = {
   agency?: string;
   email: string;
   name: string;
-  password: string;
+  password?: string;
   role: Role;
 };
 
@@ -81,7 +119,16 @@ function Icon({ name, className }: { name: IconName; className?: string }) {
 
 const suburbs: Suburb[] = [
   {
+    active: true,
+    bounds: { north: -33.9672, south: -34.0008, east: 18.4894, west: 18.4388 },
+    city: "Cape Town",
+    countryCode: "ZA",
+    geometrySource: "Approved internal suburb bounds fallback; replace with imported OSM-compatible GeoJSON before production expansion",
+    geometryVersion: "fallback-2026-07",
+    id: "suburb-claremont-cpt-wc",
     name: "Claremont",
+    province: "Western Cape",
+    slug: "claremont-cape-town-western-cape",
     lookupLabel: "Claremont, Cape Town, Western Cape, South Africa",
     center: { lat: -33.9822, lng: 18.4656 },
     boundary: [
@@ -93,7 +140,16 @@ const suburbs: Suburb[] = [
     ]
   },
   {
+    active: true,
+    bounds: { north: -33.9536, south: -33.9854, east: 18.4734, west: 18.4228 },
+    city: "Cape Town",
+    countryCode: "ZA",
+    geometrySource: "Approved internal suburb bounds fallback; replace with imported OSM-compatible GeoJSON before production expansion",
+    geometryVersion: "fallback-2026-07",
+    id: "suburb-newlands-cpt-wc",
     name: "Newlands",
+    province: "Western Cape",
+    slug: "newlands-cape-town-western-cape",
     lookupLabel: "Newlands, Cape Town, Western Cape, South Africa",
     center: { lat: -33.9704, lng: 18.4495 },
     boundary: [
@@ -105,7 +161,16 @@ const suburbs: Suburb[] = [
     ]
   },
   {
+    active: true,
+    bounds: { north: -33.9464, south: -33.9807, east: 18.5068, west: 18.4514 },
+    city: "Cape Town",
+    countryCode: "ZA",
+    geometrySource: "Approved internal suburb bounds fallback; replace with imported OSM-compatible GeoJSON before production expansion",
+    geometryVersion: "fallback-2026-07",
+    id: "suburb-rondebosch-cpt-wc",
     name: "Rondebosch",
+    province: "Western Cape",
+    slug: "rondebosch-cape-town-western-cape",
     lookupLabel: "Rondebosch, Cape Town, Western Cape, South Africa",
     center: { lat: -33.9635, lng: 18.4764 },
     boundary: [
@@ -117,7 +182,16 @@ const suburbs: Suburb[] = [
     ]
   },
   {
+    active: true,
+    bounds: { north: -33.9054, south: -33.9334, east: 18.4106, west: 18.3678 },
+    city: "Cape Town",
+    countryCode: "ZA",
+    geometrySource: "Approved internal suburb bounds fallback; replace with imported OSM-compatible GeoJSON before production expansion",
+    geometryVersion: "fallback-2026-07",
+    id: "suburb-sea-point-cpt-wc",
     name: "Sea Point",
+    province: "Western Cape",
+    slug: "sea-point-cape-town-western-cape",
     lookupLabel: "Sea Point, Cape Town, Western Cape, South Africa",
     center: { lat: -33.9185, lng: 18.3890 },
     boundary: [
@@ -129,7 +203,16 @@ const suburbs: Suburb[] = [
     ]
   },
   {
+    active: true,
+    bounds: { north: -25.7652, south: -25.8054, east: 28.2742, west: 28.2046 },
+    city: "Pretoria",
+    countryCode: "ZA",
+    geometrySource: "Approved internal suburb bounds fallback; replace with imported OSM-compatible GeoJSON before production expansion",
+    geometryVersion: "fallback-2026-07",
+    id: "suburb-waterkloof-pretoria-gp",
     name: "Waterkloof",
+    province: "Gauteng",
+    slug: "waterkloof-pretoria-gauteng",
     lookupLabel: "Waterkloof, Pretoria, Gauteng, South Africa",
     center: { lat: -25.7834, lng: 28.2380 },
     boundary: [
@@ -141,7 +224,16 @@ const suburbs: Suburb[] = [
     ]
   },
   {
+    active: true,
+    bounds: { north: -33.9068, south: -33.9662, east: 18.9258, west: 18.8020 },
+    city: "Stellenbosch",
+    countryCode: "ZA",
+    geometrySource: "Approved internal suburb bounds fallback; replace with imported OSM-compatible GeoJSON before production expansion",
+    geometryVersion: "fallback-2026-07",
+    id: "suburb-stellenbosch-wc",
     name: "Stellenbosch",
+    province: "Western Cape",
+    slug: "stellenbosch-western-cape",
     lookupLabel: "Stellenbosch, Western Cape, South Africa",
     center: { lat: -33.9321, lng: 18.8602 },
     boundary: [
@@ -157,7 +249,12 @@ const suburbs: Suburb[] = [
 const initialListings: Listing[] = [
   {
     id: "claremont-family",
+    anonymousPinGeneratedAt: "2026-07-07T08:00:00.000Z",
+    anonymousPinStrategy: "approved_bounds",
+    anonymousPinVersion: "anonymous-pin-v1",
+    status: "active",
     suburb: "Claremont",
+    suburbId: "suburb-claremont-cpt-wc",
     type: "Family home",
     size: "4 bed, 3 bath",
     range: "R3.4m - R3.8m",
@@ -169,7 +266,12 @@ const initialListings: Listing[] = [
   },
   {
     id: "sea-point-apartment",
+    anonymousPinGeneratedAt: "2026-07-07T09:30:00.000Z",
+    anonymousPinStrategy: "approved_bounds",
+    anonymousPinVersion: "anonymous-pin-v1",
+    status: "active",
     suburb: "Sea Point",
+    suburbId: "suburb-sea-point-cpt-wc",
     type: "Apartment",
     size: "2 bed, 2 bath",
     range: "R4.1m - R4.6m",
@@ -181,7 +283,12 @@ const initialListings: Listing[] = [
   },
   {
     id: "waterkloof-townhouse",
+    anonymousPinGeneratedAt: "2026-07-04T12:00:00.000Z",
+    anonymousPinStrategy: "approved_bounds",
+    anonymousPinVersion: "anonymous-pin-v1",
+    status: "active",
     suburb: "Waterkloof",
+    suburbId: "suburb-waterkloof-pretoria-gp",
     type: "Townhouse",
     size: "3 bed, 2 bath",
     range: "R2.7m - R3.0m",
@@ -199,7 +306,13 @@ const initialProposals: Proposal[] = [
     listingId: "claremont-family",
     agent: "Lerato Mokoena",
     agency: "Northstar Realty",
+    commission: "1.75% plus VAT",
+    experience: "12 years in Claremont and Newlands family homes.",
+    marketingPlan: "Quiet buyer-match round, school-belt buyer shortlist, then a controlled digital launch if needed.",
     status: "New",
+    submittedAt: "2026-07-07T09:00:00.000Z",
+    timeline: "Two-week private buyer campaign",
+    valuation: "R3.55m - R3.75m",
     pitch: "I have active buyer demand in the school belt and would begin with a quiet buyer-match round."
   },
   {
@@ -207,7 +320,14 @@ const initialProposals: Proposal[] = [
     listingId: "claremont-family",
     agent: "Daniel Jacobs",
     agency: "Table Mountain Estates",
+    commission: "1.5% plus VAT",
+    experience: "Specialist in Cape Town southern suburbs, with recent school-belt sales.",
+    marketingPlan: "Pricing review, buyer database preview, professional media, then public launch only if approved.",
     status: "Shortlisted",
+    shortlistedAt: "2026-07-07T11:00:00.000Z",
+    submittedAt: "2026-07-07T09:30:00.000Z",
+    timeline: "Three-week campaign plan",
+    valuation: "R3.45m - R3.8m",
     pitch: "I specialise in Claremont family homes and can give a pricing view before any contact unlock."
   },
   {
@@ -215,7 +335,13 @@ const initialProposals: Proposal[] = [
     listingId: "waterkloof-townhouse",
     agent: "Aisha Patel",
     agency: "Prime Route Properties",
+    commission: "Fixed fee proposal",
+    experience: "Pretoria east sectional-title and townhouse sales.",
+    marketingPlan: "Low-pressure valuation, buyer prequalification, and private viewings after owner approval.",
     status: "New",
+    submittedAt: "2026-07-08T11:00:00.000Z",
+    timeline: "Flexible private mandate",
+    valuation: "R2.75m - R2.95m",
     pitch: "I would position this as a secure, low-maintenance home and test qualified buyer interest first."
   }
 ];
@@ -224,28 +350,86 @@ const accountStorageKey = "private-pitch-accounts";
 const sessionStorageKey = "private-pitch-session";
 const listingsStorageKey = "private-pitch-listings";
 const proposalsStorageKey = "private-pitch-proposals";
+function formatRand(value: number) {
+  return new Intl.NumberFormat("en-ZA", {
+    currency: "ZAR",
+    maximumFractionDigits: 0,
+    style: "currency"
+  }).format(value);
+}
+
+function proposalCounts(proposals: Proposal[], listingId?: string) {
+  const scoped = listingId ? proposals.filter((proposal) => proposal.listingId === listingId) : proposals;
+  return {
+    accepted: scoped.filter((proposal) => proposal.status === "Accepted" || proposal.status === "Contact shared").length,
+    new: scoped.filter((proposal) => proposal.status === "New" || proposal.status === "Submitted").length,
+    shortlisted: scoped.filter((proposal) => proposal.status === "Shortlisted").length,
+    total: scoped.length
+  };
+}
+
+function ownerNotifications(proposals: Proposal[]) {
+  const counts = proposalCounts(proposals);
+  return [
+    counts.new ? `${counts.new} new proposal${counts.new === 1 ? "" : "s"} waiting for review.` : "No new proposal alerts.",
+    counts.shortlisted ? `${counts.shortlisted} shortlisted proposal${counts.shortlisted === 1 ? "" : "s"} ready to compare.` : "No shortlisted proposals yet."
+  ];
+}
 
 type RemoteListingRow = {
+  anonymous_pin_generated_at?: string | null;
+  anonymous_pin_strategy?: string | null;
+  anonymous_pin_version?: string | null;
   created_at: string;
   id: string;
   lat: number;
   lng: number;
-  note: string;
+  note?: string | null;
+  public_note?: string | null;
   price_range: string;
+  proposal_count?: number | null;
   property_type: string;
   size: string;
+  status?: "active" | "paused" | null;
   suburb: string;
+  suburb_id?: string | null;
   timing: string;
 };
 
 type RemoteProposalRow = {
   agency: string;
   agent_name: string;
+  commission?: string | null;
+  contact_shared_at?: string | null;
   created_at: string;
+  declined_at?: string | null;
+  experience?: string | null;
   id: string;
   listing_id: string;
+  marketing_plan?: string | null;
   pitch: string;
+  shortlisted_at?: string | null;
   status: string;
+  timeline?: string | null;
+  valuation?: string | null;
+  viewed_at?: string | null;
+  accepted_at?: string | null;
+};
+
+type RemoteSuburbSearchRow = {
+  active?: boolean | null;
+  bounds?: ApprovedBounds | null;
+  center_lat?: number | null;
+  center_lng?: number | null;
+  city?: string | null;
+  country_code?: string | null;
+  geometry_source?: string | null;
+  geometry_version?: string | null;
+  id: string;
+  name: string;
+  province?: string | null;
+  rank?: number | null;
+  slug?: string | null;
 };
 
 function readStoredJson<T>(key: string, fallback: T): T {
@@ -296,12 +480,17 @@ function timeAgo(dateValue: string) {
 function remoteListingToListing(row: RemoteListingRow): Listing {
   return {
     id: row.id,
+    anonymousPinGeneratedAt: row.anonymous_pin_generated_at ?? undefined,
+    anonymousPinStrategy: row.anonymous_pin_strategy ?? undefined,
+    anonymousPinVersion: row.anonymous_pin_version ?? undefined,
+    status: row.status ?? "active",
     suburb: row.suburb,
+    suburbId: row.suburb_id ?? undefined,
     type: row.property_type,
     size: row.size,
     range: row.price_range,
     timing: row.timing,
-    note: row.note,
+    note: row.note ?? row.public_note ?? "Owner wants local agent proposals before sharing contact details.",
     listedAgo: timeAgo(row.created_at),
     lat: Number(row.lat),
     lng: Number(row.lng)
@@ -314,16 +503,40 @@ function remoteProposalToProposal(row: RemoteProposalRow): Proposal {
     listingId: row.listing_id,
     agent: row.agent_name,
     agency: row.agency,
-    status: row.status,
+    acceptedAt: row.accepted_at ?? undefined,
+    commission: row.commission ?? "To be discussed after proposal review",
+    contactShared: Boolean(row.contact_shared_at) || row.status === "Contact shared",
+    declinedAt: row.declined_at ?? undefined,
+    experience: row.experience ?? "Local area experience supplied in the proposal message.",
+    marketingPlan: row.marketing_plan ?? row.pitch,
+    status: row.status as Proposal["status"],
+    submittedAt: row.created_at,
+    shortlistedAt: row.shortlisted_at ?? undefined,
+    timeline: row.timeline ?? "Owner-led next step",
+    valuation: row.valuation ?? "Indicative range not supplied",
+    viewedAt: row.viewed_at ?? undefined,
     pitch: row.pitch
   };
 }
 
-async function fetchRemoteListings() {
+async function fetchRemoteListings(role: Role | "public" | null) {
   if (!supabase) return null;
+
+  if (role === "agent") {
+    const { data, error } = await supabase.rpc("pp_agent_listings", { search_suburb: null, result_limit: 80 });
+    if (error) return null;
+    return (data as RemoteListingRow[]).map(remoteListingToListing);
+  }
+
+  if (role !== "owner" && role !== "admin") {
+    const { data, error } = await supabase.rpc("pp_public_listings", { result_limit: 24 });
+    if (error) return null;
+    return (data as RemoteListingRow[]).map(remoteListingToListing);
+  }
+
   const { data, error } = await supabase
     .from("pp_listings")
-    .select("id,suburb,property_type,size,price_range,timing,note,lat,lng,created_at")
+    .select("id,suburb,suburb_id,property_type,size,price_range,timing,note,lat,lng,status,anonymous_pin_generated_at,anonymous_pin_strategy,anonymous_pin_version,created_at")
     .order("created_at", { ascending: false });
   if (error) return null;
   return (data as RemoteListingRow[]).map(remoteListingToListing);
@@ -333,7 +546,7 @@ async function fetchRemoteProposals() {
   if (!supabase) return null;
   const { data, error } = await supabase
     .from("pp_proposals")
-    .select("id,listing_id,agent_name,agency,status,pitch,created_at")
+    .select("id,listing_id,agent_name,agency,status,pitch,commission,marketing_plan,experience,timeline,valuation,viewed_at,shortlisted_at,accepted_at,declined_at,contact_shared_at,created_at")
     .order("created_at", { ascending: false });
   if (error) return null;
   return (data as RemoteProposalRow[]).map(remoteProposalToProposal);
@@ -341,6 +554,10 @@ async function fetchRemoteProposals() {
 
 function findSuburb(name: string) {
   return suburbs.find((suburb) => suburb.name.toLowerCase() === name.toLowerCase()) ?? suburbs[0];
+}
+
+function findSuburbByIdOrName(value: string) {
+  return suburbs.find((suburb) => suburb.id === value || suburb.name.toLowerCase() === value.toLowerCase()) ?? suburbs[0];
 }
 
 function fallbackBoundary(center: { lat: number; lng: number }) {
@@ -426,6 +643,40 @@ async function fetchSuburbSuggestions(query: string): Promise<SuburbSuggestion[]
   if (trimmed.length < 2) return [];
   const suburbPlaceTypes = new Set(["suburb", "neighbourhood", "neighborhood", "quarter", "residential", "locality", "village", "town"]);
 
+  if (supabase) {
+    const { data, error } = await supabase.rpc("pp_search_suburbs", { search_query: trimmed, result_limit: 8 });
+    if (!error && Array.isArray(data)) {
+      return (data as RemoteSuburbSearchRow[]).map((row) => {
+        const center = {
+          lat: Number(row.center_lat) || southAfricaCenter.lat,
+          lng: Number(row.center_lng) || southAfricaCenter.lng
+        };
+        const labelParts = [row.name, row.city, row.province].filter(Boolean);
+        return {
+          active: row.active ?? true,
+          bounds: row.bounds ?? undefined,
+          boundary: row.bounds ? [
+            { lat: row.bounds.north, lng: row.bounds.west },
+            { lat: row.bounds.north, lng: row.bounds.east },
+            { lat: row.bounds.south, lng: row.bounds.east },
+            { lat: row.bounds.south, lng: row.bounds.west }
+          ] : fallbackBoundary(center),
+          center,
+          city: row.city ?? "",
+          countryCode: "ZA" as const,
+          geometrySource: row.geometry_source ?? "Supabase suburb search result",
+          geometryVersion: row.geometry_version ?? "database",
+          id: row.id,
+          label: `${labelParts.join(", ")}, South Africa`,
+          lookupLabel: `${labelParts.join(", ")}, South Africa`,
+          name: row.name,
+          province: row.province ?? "",
+          slug: row.slug ?? row.id
+        };
+      });
+    }
+  }
+
   const localMatches = suburbs
     .filter((suburb) => suburb.name.toLowerCase().includes(trimmed.toLowerCase()))
     .map((suburb) => ({ ...suburb, label: suburb.lookupLabel ?? `${suburb.name}, South Africa` }));
@@ -446,7 +697,15 @@ async function fetchSuburbSuggestions(query: string): Promise<SuburbSuggestion[]
       const name = feature.properties.name || feature.properties.city || trimmed;
       const location = [feature.properties.city, feature.properties.state, "South Africa"].filter(Boolean).join(", ");
       return {
+        active: false,
+        city: feature.properties.city || feature.properties.county || "",
+        countryCode: "ZA" as const,
+        geometrySource: "Photon search result without approved Private Pitch boundary coverage",
+        geometryVersion: "unsupported",
+        id: `unsupported-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
         name,
+        province: feature.properties.state || "",
+        slug: `${name}-${feature.properties.city || feature.properties.state || "south-africa"}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
         label: `${name}${location ? `, ${location}` : ""}`,
         lookupLabel: `${name}${location ? `, ${location}` : ""}`,
         center: { lat, lng },
@@ -463,15 +722,8 @@ async function fetchSuburbSuggestions(query: string): Promise<SuburbSuggestion[]
   return Array.from(unique.values()).slice(0, 8);
 }
 
-function pinForSuburb(suburbName: string, index: number) {
-  const suburb = findSuburb(suburbName);
-  const seed = suburb.name.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0) + index * 37;
-  const latOffset = (((seed * 5) % 90) - 45) / 10000;
-  const lngOffset = (((seed * 7) % 110) - 55) / 10000;
-  return {
-    lat: suburb.center.lat + latOffset,
-    lng: suburb.center.lng + lngOffset
-  };
+function generateListingPin(suburb: Suburb) {
+  return generateAnonymousPin(suburb);
 }
 
 function listingsForSuburb(listings: Listing[], suburbName: string) {
@@ -479,6 +731,7 @@ function listingsForSuburb(listings: Listing[], suburbName: string) {
 }
 
 const tileSize = 256;
+const southAfricaCenter = { lat: -30.5595, lng: 22.9375 };
 
 function lonToTileX(lng: number, zoom: number) {
   return ((lng + 180) / 360) * 2 ** zoom;
@@ -541,6 +794,7 @@ function HomePage({ onLogin }: { onLogin: () => void }) {
             <span>Private Pitch</span>
           </button>
           <nav aria-label="Main navigation">
+            <a href="#about">About</a>
             <a href="#how">How it works</a>
             <a href="#privacy">Privacy</a>
             <a href="#map-preview">Map preview</a>
@@ -601,6 +855,42 @@ function HomePage({ onLogin }: { onLogin: () => void }) {
           </div>
         </section>
 
+        <section id="about" className="about-section">
+          <div className="wrap about-premium">
+            <div className="about-main">
+              <p className="eyebrow">About Private Pitch</p>
+              <h2>A private marketplace for choosing the right estate agent</h2>
+              <p>
+                Private Pitch gives homeowners a discreet way to explore selling before their name, phone number, email,
+                or exact address is shared. Owners publish a private property brief, registered agents respond with a
+                considered proposal, and the owner chooses which conversations are worth opening.
+              </p>
+              <p>
+                The platform exists for owners who want choice without pressure. Instead of calling several agents,
+                repeating the same details, and giving away contact information too early, owners can compare approach,
+                local knowledge, pricing confidence, and communication style first.
+              </p>
+            </div>
+            <div className="about-proof" aria-label="Private Pitch owner benefits">
+              <article>
+                <span>01</span>
+                <h3>Owner controlled</h3>
+                <p>The homeowner decides which agents deserve a response and when contact details can be shared.</p>
+              </article>
+              <article>
+                <span>02</span>
+                <h3>Private by design</h3>
+                <p>Agents see suburb-level context and broad property details, not the owner’s personal information.</p>
+              </article>
+              <article>
+                <span>03</span>
+                <h3>Proposal led</h3>
+                <p>Agents compete on strategy, local knowledge, and buyer approach before a mandate conversation begins.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+
         <section id="how" className="white-band">
           <div className="wrap">
             <div className="section-intro">
@@ -638,7 +928,7 @@ function HomePage({ onLogin }: { onLogin: () => void }) {
               <p className="eyebrow">Map preview</p>
               <h2>Anonymous suburb pins, with proposals beside the map</h2>
             </div>
-            <MapWorkspace listings={initialListings} proposals={initialProposals} role="owner" selectedSuburb="Claremont" />
+            <MapWorkspace listings={initialListings} proposals={initialProposals} role="owner" selectedSuburb="Claremont" variant="preview" />
           </div>
         </section>
       </main>
@@ -682,11 +972,11 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
     }
 
     if (error.message?.toLowerCase().includes("row-level security")) {
-      return "Supabase is blocking this action with Row Level Security. Run the prototype SQL again and choose Run without RLS.";
+      return "Supabase is blocking this action with Row Level Security. Run the latest Supabase setup SQL, then try again.";
     }
 
     if (error.message?.toLowerCase().includes("could not find the table")) {
-      return "Supabase tables are missing. Run the prototype SQL setup first, then try again.";
+      return "Supabase tables are missing. Run the latest Supabase setup SQL first, then try again.";
     }
 
     return error.message ? `Supabase error: ${error.message}` : "Supabase could not complete this request. Please try again.";
@@ -729,12 +1019,6 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
             }
 
             if (isSignup) {
-              if (accounts.some((account) => account.email === normalizedEmail)) {
-                setAuthStatus("An account already exists for this email. Please sign in.");
-                setAuthBusy(false);
-                return;
-              }
-
               let account: PrototypeAccount = {
                 agency: role === "agent" ? agency.trim() || "Private Pitch Realty" : undefined,
                 email: normalizedEmail,
@@ -744,25 +1028,72 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
               };
 
               if (supabase) {
-                const { data, error } = await supabase
-                  .from("pp_accounts")
-                  .insert({
-                    agency: account.agency ?? null,
-                    email: account.email,
-                    name: account.name,
-                    password: account.password,
-                    role: account.role
-                  })
-                  .select("id,email,password,role,name,agency")
-                  .single();
+                const { data: authData, error: authError } = await supabase.auth.signUp({
+                  email: account.email,
+                  password: account.password ?? "",
+                  options: {
+                    data: {
+                      agency: account.agency ?? null,
+                      name: account.name,
+                      role: account.role
+                    }
+                  }
+                });
 
-                if (error) {
-                  setAuthStatus(authErrorMessage(error));
+                if (authError) {
+                  setAuthStatus(authErrorMessage(authError));
                   setAuthBusy(false);
                   return;
                 }
 
-                account = data as PrototypeAccount;
+                const userId = authData.user?.id;
+                if (!userId) {
+                  setAuthStatus("Supabase created the account but did not return a user session. Check email confirmation settings for this prototype.");
+                  setAuthBusy(false);
+                  return;
+                }
+
+                const { data: existingProfile, error: profileError } = await supabase
+                  .from("pp_accounts")
+                  .select("id,email,role,name,agency")
+                  .eq("id", userId)
+                  .maybeSingle();
+
+                if (profileError) {
+                  setAuthStatus(authErrorMessage(profileError));
+                  setAuthBusy(false);
+                  return;
+                }
+
+                if (existingProfile) {
+                  account = existingProfile as PrototypeAccount;
+                } else {
+                  const { data, error } = await supabase
+                    .from("pp_accounts")
+                    .insert({
+                      id: userId,
+                      agency: account.agency ?? null,
+                      email: account.email,
+                      name: account.name,
+                      role: account.role
+                    })
+                    .select("id,email,role,name,agency")
+                    .single();
+
+                  if (error) {
+                    setAuthStatus(authErrorMessage(error));
+                    setAuthBusy(false);
+                    return;
+                  }
+
+                  account = data as PrototypeAccount;
+                }
+              }
+
+              if (!supabase && accounts.some((item) => item.email === normalizedEmail)) {
+                setAuthStatus("An account already exists for this email. Please sign in.");
+                setAuthBusy(false);
+                return;
               }
 
               saveAccounts([...accounts.filter((item) => item.email !== account.email), account]);
@@ -775,11 +1106,28 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
             let account = accounts.find((candidate) => candidate.email === normalizedEmail && candidate.password === password) ?? null;
 
             if (supabase) {
+              const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+                email: normalizedEmail,
+                password
+              });
+
+              if (authError) {
+                setAuthStatus(authErrorMessage(authError));
+                setAuthBusy(false);
+                return;
+              }
+
+              const userId = authData.user?.id;
+              if (!userId) {
+                setAuthStatus("Supabase signed in, but no user profile was returned.");
+                setAuthBusy(false);
+                return;
+              }
+
               const { data, error } = await supabase
                 .from("pp_accounts")
-                .select("id,email,password,role,name,agency")
-                .eq("email", normalizedEmail)
-                .eq("password", password)
+                .select("id,email,role,name,agency")
+                .eq("id", userId)
                 .maybeSingle();
 
               if (error) {
@@ -789,6 +1137,30 @@ function LoginScreen({ onHome, onComplete }: { onHome: () => void; onComplete: (
               }
 
               account = data as PrototypeAccount | null;
+              if (!account) {
+                const metadata = authData.user.user_metadata ?? {};
+                const fallbackAccount: PrototypeAccount = {
+                  agency: typeof metadata.agency === "string" ? metadata.agency : undefined,
+                  email: normalizedEmail,
+                  id: userId,
+                  name: typeof metadata.name === "string" ? metadata.name : "Private Pitch user",
+                  role: metadata.role === "agent" ? "agent" : "owner"
+                };
+
+                const { data: createdAccount, error: createError } = await supabase
+                  .from("pp_accounts")
+                  .insert(fallbackAccount)
+                  .select("id,email,role,name,agency")
+                  .single();
+
+                if (createError) {
+                  setAuthStatus(authErrorMessage(createError));
+                  setAuthBusy(false);
+                  return;
+                }
+
+                account = createdAccount as PrototypeAccount;
+              }
             }
 
             if (!account) {
@@ -858,8 +1230,8 @@ function AppHeader({ role, onHome }: { role: Role; onHome: () => void }) {
     <header className="pp-app-header">
       <BrandButton onClick={onHome} />
       <div className="pp-header-meta">
-        <span>{role === "owner" ? "Property owner workspace" : "Agent workspace"}</span>
-        <button className="ghost-button" type="button" onClick={onHome}>Back to website</button>
+        <span>{role === "owner" ? "Property owner workspace" : role === "agent" ? "Agent workspace" : "Admin workspace"}</span>
+        <button className="ghost-button" type="button" onClick={onHome}>View website</button>
       </div>
     </header>
   );
@@ -891,39 +1263,350 @@ function OwnerDashboard({
   proposals,
   onAddListing,
   onHome,
+  onUpdateProposal,
   supabaseStatus
 }: {
   listings: Listing[];
   proposals: Proposal[];
-  onAddListing: (listing: Omit<Listing, "id" | "lat" | "lng" | "listedAgo">) => void | Promise<void>;
+  onAddListing: (listing: ListingInput) => boolean | Promise<boolean>;
   onHome: () => void;
+  onUpdateProposal: (proposalId: string, status: Proposal["status"]) => boolean | Promise<boolean>;
   supabaseStatus?: string | null;
 }) {
-  const [tab, setTab] = React.useState<OwnerTab>("create");
+  const [tab, setTab] = React.useState<OwnerTab>("overview");
   const latestSuburb = listings[listings.length - 1]?.suburb ?? "Claremont";
+  const activeListings = listings.filter((listing) => listing.status === "active");
+  const navItems: Array<{ id: OwnerTab; label: string; icon: IconName }> = [
+    { id: "overview", label: "Overview", icon: "home" },
+    { id: "properties", label: "My properties", icon: "home" },
+    { id: "create", label: "Add property", icon: "home" },
+    { id: "map", label: "Property map", icon: "map" },
+    { id: "proposals", label: "Proposals", icon: "message" },
+    { id: "notifications", label: "Notifications", icon: "message" },
+    { id: "settings", label: "Account settings", icon: "lock" }
+  ];
 
   return (
     <div className="pp-app-shell">
       <AppHeader role="owner" onHome={onHome} />
       <div className="pp-app-body">
-        <SidebarTabs
-          active={tab}
-          onChange={setTab}
-          items={[
-            { id: "create", label: "Create a listing", icon: "home" },
-            { id: "map", label: "Map", icon: "map" }
-          ]}
-        />
+        <SidebarTabs active={tab} onChange={setTab} items={navItems} />
         <main className="pp-workspace">
           {supabaseStatus ? <div className="pp-status-banner">{supabaseStatus}</div> : null}
-          {tab === "create" ? (
-            <CreateListingPanel onAddListing={onAddListing} onOpenMap={() => setTab("map")} />
-          ) : (
-            <MapWorkspace listings={listings} proposals={proposals} role="owner" selectedSuburb={latestSuburb} />
-          )}
+          {tab === "overview" ? <OwnerOverview listings={listings} proposals={proposals} onNavigate={setTab} /> : null}
+          {tab === "properties" ? <OwnerProperties listings={listings} proposals={proposals} onAddProperty={() => setTab("create")} onOpenMap={() => setTab("map")} /> : null}
+          {tab === "create" ? <CreateListingPanel onAddListing={onAddListing} onOpenMap={() => setTab("map")} /> : null}
+          {tab === "map" ? <OwnerMapPage listings={activeListings} proposals={proposals} selectedSuburb={latestSuburb} onAddProperty={() => setTab("create")} /> : null}
+          {tab === "proposals" ? <OwnerProposalWorkspace listings={listings} proposals={proposals} onUpdateProposal={onUpdateProposal} /> : null}
+          {tab === "notifications" ? <NotificationsPanel items={ownerNotifications(proposals)} /> : null}
+          {tab === "settings" ? <SettingsPanel role="owner" /> : null}
         </main>
       </div>
     </div>
+  );
+}
+
+function OwnerOverview({
+  listings,
+  proposals,
+  onNavigate
+}: {
+  listings: Listing[];
+  proposals: Proposal[];
+  onNavigate: (tab: OwnerTab) => void;
+}) {
+  const counts = proposalCounts(proposals);
+
+  return (
+    <section className="pp-page-stack">
+      <div className="pp-page-head">
+        <div>
+          <h1>Overview</h1>
+          <p>Track private listings, proposal activity, and items that need a decision.</p>
+        </div>
+        <button className="button" type="button" onClick={() => onNavigate("create")}>Add property</button>
+      </div>
+      {listings.length === 0 ? (
+        <div className="pp-empty-state">
+          <h2>Create your first private property listing</h2>
+          <p>Start with suburb, property details, and selling preferences. Agents will only see the approved private listing information.</p>
+          <button className="button" type="button" onClick={() => onNavigate("create")}>Add property</button>
+        </div>
+      ) : (
+        <>
+          <div className="pp-metric-grid">
+            <MetricCard label="Active properties" value={String(listings.filter((listing) => listing.status === "active").length)} />
+            <MetricCard label="New proposals" value={String(counts.new)} />
+            <MetricCard label="Shortlisted" value={String(counts.shortlisted)} />
+            <MetricCard label="Accepted" value={String(counts.accepted)} />
+          </div>
+          <div className="pp-overview-grid">
+            <div className="pp-panel flat">
+              <div className="pp-panel-intro compact">
+                <h2>Recent properties</h2>
+                <p>Select a property to view its approximate map location.</p>
+              </div>
+              <ListingList listings={listings.slice(0, 3)} proposals={proposals} selectedListingId={listings[0]?.id} onSelect={() => onNavigate("map")} />
+            </div>
+            <div className="pp-panel flat">
+              <div className="pp-panel-intro compact">
+                <h2>Recent proposals</h2>
+                <p>Review agent proposals before choosing what to do next.</p>
+              </div>
+              <ProposalList proposals={proposals.slice(0, 3)} listings={listings} onSelect={() => onNavigate("proposals")} />
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function MetricCard({ label, value }: { label: string; value: string }) {
+  return (
+    <article className="pp-metric-card">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </article>
+  );
+}
+
+function OwnerProperties({
+  listings,
+  proposals,
+  onAddProperty,
+  onOpenMap
+}: {
+  listings: Listing[];
+  proposals: Proposal[];
+  onAddProperty: () => void;
+  onOpenMap: () => void;
+}) {
+  return (
+    <section className="pp-page-stack">
+      <div className="pp-page-head">
+        <div>
+          <h1>My properties</h1>
+          <p>Manage your private listings and proposal activity.</p>
+        </div>
+        <button className="button" type="button" onClick={onAddProperty}>Add property</button>
+      </div>
+      {listings.length === 0 ? (
+        <div className="pp-empty-state"><h2>No properties yet</h2><p>Create a private listing to begin receiving proposals.</p></div>
+      ) : (
+        <div className="pp-table-list">
+          {listings.map((listing) => {
+            const counts = proposalCounts(proposals, listing.id);
+            return (
+              <article className="pp-row-card" key={listing.id}>
+                <div>
+                  <span className="status-badge">{listing.status}</span>
+                  <h3>{listing.type} in {listing.suburb}</h3>
+                  <p>{listing.size} · {listing.range} · {listing.timing}</p>
+                </div>
+                <div>
+                  <strong>{counts.total}</strong>
+                  <span>proposals</span>
+                </div>
+                <button className="ghost-button" type="button" onClick={onOpenMap}>Open on map</button>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function OwnerMapPage({
+  listings,
+  proposals,
+  selectedSuburb,
+  onAddProperty
+}: {
+  listings: Listing[];
+  proposals: Proposal[];
+  selectedSuburb: string;
+  onAddProperty: () => void;
+}) {
+  return (
+    <section className="pp-page-stack">
+      <div className="pp-page-head">
+        <div>
+          <h1>Property map</h1>
+          <p>Approximate suburb-level markers are shown for active private listings. They are not exact property locations.</p>
+        </div>
+        <button className="button" type="button" onClick={onAddProperty}>Add property</button>
+      </div>
+      <MapWorkspace listings={listings} proposals={proposals} role="owner" selectedSuburb={selectedSuburb} />
+    </section>
+  );
+}
+
+function ProposalList({
+  proposals,
+  listings,
+  onSelect,
+  selectedProposalId
+}: {
+  proposals: Proposal[];
+  listings: Listing[];
+  onSelect: (proposalId: string) => void;
+  selectedProposalId?: string;
+}) {
+  return (
+    <div className="pp-scroll-list">
+      {proposals.length === 0 ? <p>No proposals yet.</p> : null}
+      {proposals.map((proposal) => {
+        const listing = listings.find((item) => item.id === proposal.listingId);
+        return (
+          <button className={selectedProposalId === proposal.id ? "pp-proposal-card selected" : "pp-proposal-card"} key={proposal.id} type="button" onClick={() => onSelect(proposal.id)}>
+            <span className="status-badge">{proposal.status}</span>
+            <h4>{proposal.agent}</h4>
+            <p>{proposal.agency} · {listing?.type} in {listing?.suburb}</p>
+            <p>{proposal.valuation} · {proposal.commission}</p>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function OwnerProposalWorkspace({
+  listings,
+  proposals,
+  onUpdateProposal
+}: {
+  listings: Listing[];
+  proposals: Proposal[];
+  onUpdateProposal: (proposalId: string, status: Proposal["status"]) => boolean | Promise<boolean>;
+}) {
+  const [filter, setFilter] = React.useState<"All" | Proposal["status"]>("All");
+  const filtered = filter === "All" ? proposals : proposals.filter((proposal) => proposal.status === filter);
+  const [selectedId, setSelectedId] = React.useState(filtered[0]?.id ?? proposals[0]?.id ?? "");
+  const selected = proposals.find((proposal) => proposal.id === selectedId) ?? filtered[0] ?? proposals[0];
+  const shortlisted = proposals.filter((proposal) => proposal.status === "Shortlisted");
+
+  React.useEffect(() => {
+    if (filtered[0] && !filtered.some((proposal) => proposal.id === selectedId)) setSelectedId(filtered[0].id);
+  }, [filtered, selectedId]);
+
+  return (
+    <section className="pp-page-stack">
+      <div className="pp-page-head">
+        <div>
+          <h1>Proposal inbox</h1>
+          <p>Review, shortlist, compare, accept, decline, or explicitly share contact details.</p>
+        </div>
+      </div>
+      <div className="pp-filter-row">
+        {(["All", "New", "Submitted", "Viewed", "Shortlisted", "Accepted", "Declined"] as const).map((item) => (
+          <button className={filter === item ? "active" : ""} key={item} type="button" onClick={() => setFilter(item)}>{item}</button>
+        ))}
+      </div>
+      <div className="pp-proposal-workspace">
+        <ProposalList proposals={filtered} listings={listings} selectedProposalId={selected?.id} onSelect={setSelectedId} />
+        <ProposalDetail proposal={selected} listing={selected ? listings.find((item) => item.id === selected.listingId) : undefined} onUpdateProposal={onUpdateProposal} />
+      </div>
+      {shortlisted.length >= 2 ? <ProposalComparison proposals={shortlisted.slice(0, 3)} listings={listings} onOpen={setSelectedId} /> : null}
+    </section>
+  );
+}
+
+function ProposalDetail({
+  proposal,
+  listing,
+  onUpdateProposal
+}: {
+  proposal?: Proposal;
+  listing?: Listing;
+  onUpdateProposal: (proposalId: string, status: Proposal["status"]) => boolean | Promise<boolean>;
+}) {
+  const [pendingAction, setPendingAction] = React.useState<Proposal["status"] | null>(null);
+  const [actionMessage, setActionMessage] = React.useState("");
+
+  if (!proposal) return <article className="pp-detail-card"><h3>No proposal selected</h3><p>New proposals will appear here.</p></article>;
+  const activeProposal = proposal;
+
+  async function runAction(status: Proposal["status"], successMessage: string) {
+    setPendingAction(status);
+    setActionMessage("");
+    const ok = await onUpdateProposal(activeProposal.id, status);
+    setPendingAction(null);
+    setActionMessage(ok ? successMessage : "That update could not be saved. Please try again.");
+  }
+
+  return (
+    <article className="pp-detail-card pp-proposal-detail">
+      <span className="status-badge">{proposal.status}</span>
+      <h2>{proposal.agent}</h2>
+      <p>{proposal.agency} · {listing?.type} in {listing?.suburb}</p>
+      <div className="pp-detail-grid">
+        <div><strong>Suggested value</strong><span>{proposal.valuation}</span></div>
+        <div><strong>Commission</strong><span>{proposal.commission}</span></div>
+        <div><strong>Timeline</strong><span>{proposal.timeline}</span></div>
+      </div>
+      <section><h3>Marketing plan</h3><p>{proposal.marketingPlan}</p></section>
+      <section><h3>Experience</h3><p>{proposal.experience}</p></section>
+      <section><h3>Message</h3><p>{proposal.pitch}</p></section>
+      <div className="proposal-actions">
+        <button disabled={Boolean(pendingAction)} type="button" onClick={() => runAction("Viewed", "Proposal marked as viewed.")}>{pendingAction === "Viewed" ? "Saving..." : "Mark viewed"}</button>
+        {proposal.status === "Shortlisted" ? (
+          <button disabled={Boolean(pendingAction)} type="button" onClick={() => runAction("Viewed", "Proposal removed from shortlist.")}>{pendingAction === "Viewed" ? "Saving..." : "Remove from shortlist"}</button>
+        ) : (
+          <button className="button" disabled={Boolean(pendingAction)} type="button" onClick={() => runAction("Shortlisted", "Proposal shortlisted.")}>{pendingAction === "Shortlisted" ? "Saving..." : "Shortlist"}</button>
+        )}
+        <button disabled={Boolean(pendingAction)} type="button" onClick={() => window.confirm("Decline this proposal? The agent will see that it was declined.") && runAction("Declined", "Proposal declined.")}>Decline</button>
+        <button disabled={Boolean(pendingAction)} type="button" onClick={() => window.confirm("Accept this proposal? Contact details will still remain hidden until you explicitly share them.") && runAction("Accepted", "Proposal accepted.")}>Accept proposal</button>
+        <button disabled={Boolean(pendingAction)} type="button" onClick={() => window.confirm("Share your contact details with this accepted agent? This is the explicit contact release step.") && runAction("Contact shared", "Contact details released to this agent.")}>Share contact details</button>
+      </div>
+      {actionMessage ? <p className="save-message">{actionMessage}</p> : null}
+      {proposal.contactShared ? <p className="privacy-reminder">Contact sharing has been approved for this proposal.</p> : <p className="privacy-reminder">Accepting does not share contact details until you choose the contact-sharing action.</p>}
+    </article>
+  );
+}
+
+function ProposalComparison({ proposals, listings, onOpen }: { proposals: Proposal[]; listings: Listing[]; onOpen: (id: string) => void }) {
+  return (
+    <section className="pp-panel flat">
+      <div className="pp-panel-intro compact"><h2>Compare shortlisted proposals</h2><p>Review up to three options side by side.</p></div>
+      <div className="pp-comparison-grid">
+        {proposals.map((proposal) => {
+          const listing = listings.find((item) => item.id === proposal.listingId);
+          return (
+            <article key={proposal.id}>
+              <span className="status-badge">{listing?.suburb}</span>
+              <h3>{proposal.agent}</h3>
+              <p>{proposal.agency}</p>
+              <dl>
+                <dt>Value</dt><dd>{proposal.valuation}</dd>
+                <dt>Commission</dt><dd>{proposal.commission}</dd>
+                <dt>Timeline</dt><dd>{proposal.timeline}</dd>
+              </dl>
+              <button className="ghost-button" type="button" onClick={() => onOpen(proposal.id)}>Open proposal</button>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function NotificationsPanel({ items }: { items: string[] }) {
+  return (
+    <section className="pp-page-stack">
+      <div className="pp-page-head"><div><h1>Notifications</h1><p>Important proposal, listing, and estimate updates.</p></div></div>
+      <div className="pp-table-list">{items.map((item) => <article className="pp-row-card" key={item}><p>{item}</p><span className="status-badge">Unread</span></article>)}</div>
+    </section>
+  );
+}
+
+function SettingsPanel({ role }: { role: Role }) {
+  return (
+    <section className="pp-page-stack">
+      <div className="pp-page-head"><div><h1>Account settings</h1><p>Manage your {role === "agent" ? "agent" : "owner"} profile details for this prototype.</p></div></div>
+      <div className="pp-empty-state"><h2>Profile settings</h2><p>Full account settings will use Supabase Auth profile fields in the production build.</p></div>
+    </section>
   );
 }
 
@@ -931,72 +1614,153 @@ function CreateListingPanel({
   onAddListing,
   onOpenMap
 }: {
-  onAddListing: (listing: Omit<Listing, "id" | "lat" | "lng" | "listedAgo">) => void | Promise<void>;
+  onAddListing: (listing: ListingInput) => boolean | Promise<boolean>;
   onOpenMap: () => void;
 }) {
-  const [suburb, setSuburb] = React.useState("Claremont");
+  const [selectedSuburb, setSelectedSuburb] = React.useState<SuburbSuggestion | null>(null);
   const [type, setType] = React.useState("Family home");
-  const [size, setSize] = React.useState("");
+  const [bedrooms, setBedrooms] = React.useState("4");
+  const [bathrooms, setBathrooms] = React.useState("3");
+  const [parking, setParking] = React.useState("2 garages");
+  const [floorSize, setFloorSize] = React.useState("");
+  const [condition, setCondition] = React.useState("Good");
   const [range, setRange] = React.useState("");
   const [timing, setTiming] = React.useState("Next 3 months");
   const [note, setNote] = React.useState("");
   const [saved, setSaved] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const [suburbError, setSuburbError] = React.useState("");
+  const [isSaving, setIsSaving] = React.useState(false);
+  const [valueNoticeOpen, setValueNoticeOpen] = React.useState(false);
+
+  function handlePropertyValueRequest() {
+    // Future client valuation API integration should connect here.
+    setValueNoticeOpen(true);
+  }
 
   return (
-    <section className="pp-panel">
-      <div className="pp-panel-intro">
-        <p className="eyebrow">Create a listing</p>
-        <h2>Place an anonymous listing into a suburb</h2>
-        <p>The map pin is randomly placed inside the suburb so agents get area context without seeing the exact address.</p>
+    <section className="pp-page-stack">
+      <div className="pp-page-head compact">
+        <div>
+          <h1>Add property</h1>
+          <p>Create a private property listing using verified suburb-level location information.</p>
+        </div>
       </div>
       <form
-        className="pp-listing-form"
+        className="pp-property-form"
         onSubmit={async (event) => {
           event.preventDefault();
-          await onAddListing({ suburb, type, size: size || "4 bed, 3 bath", range: range || "R3.4m - R3.8m", timing, note: note || "Owner wants to compare serious proposals before sharing contact details." });
-          setSaved(true);
+          setError("");
+          setSaved(false);
+          setSuburbError("");
+          if (!selectedSuburb) {
+            setSuburbError("Choose a suburb from the search results before publishing.");
+            return;
+          }
+          setIsSaving(true);
+          const details = [`${bedrooms || "0"} bed`, `${bathrooms || "0"} bath`, parking, floorSize ? `${floorSize} m2` : "", condition].filter(Boolean).join(", ");
+          const didSave = await onAddListing({
+            note: note || "Owner wants to compare serious proposals before sharing contact details.",
+            range: range || "Price on proposal",
+            selectedSuburb,
+            size: details,
+            suburb: selectedSuburb.name,
+            suburbId: selectedSuburb.id,
+            timing,
+            type
+          });
+          setIsSaving(false);
+          if (didSave) {
+            setSaved(true);
+            onOpenMap();
+          } else {
+            setError("The listing could not be created. Check the selected suburb and try again.");
+          }
         }}
       >
-        <label>
-          Suburb
-          <select value={suburb} onChange={(event) => setSuburb(event.target.value)}>
-            {suburbs.map((item) => <option key={item.name}>{item.name}</option>)}
-          </select>
-        </label>
-        <label>
-          Property type
-          <select value={type} onChange={(event) => setType(event.target.value)}>
-            <option>Family home</option>
-            <option>Townhouse</option>
-            <option>Apartment</option>
-            <option>Vacant land</option>
-          </select>
-        </label>
-        <label>
-          Size
-          <input value={size} onChange={(event) => setSize(event.target.value)} placeholder="4 bed, 3 bath" />
-        </label>
-        <label>
-          Price range
-          <input value={range} onChange={(event) => setRange(event.target.value)} placeholder="R3.4m - R3.8m" />
-        </label>
-        <label>
-          Timeline
-          <select value={timing} onChange={(event) => setTiming(event.target.value)}>
-            <option>Quietly exploring</option>
-            <option>Next 3 months</option>
-            <option>This year</option>
-            <option>Flexible</option>
-          </select>
-        </label>
-        <label className="full">
-          Note for agents
-          <textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="We are quietly exploring selling and would like to compare agent proposals first." />
-        </label>
-        <div className="privacy-reminder full">Hidden from agents: owner name, phone, email, exact address, and street number.</div>
-        <button className="button" type="submit">Add listing to map</button>
-        <button className="ghost-button" type="button" onClick={onOpenMap}>Open map</button>
-        {saved && <p className="save-message full">Listing added. The pin is approximate inside {suburb}.</p>}
+        <section className="form-section">
+          <div>
+            <h2>Location</h2>
+            <p>Agents see the suburb and approximate marker only.</p>
+          </div>
+          <div className="form-grid">
+            <SuburbCombobox
+              error={suburbError}
+              helpText="Start typing, then choose a suburb from the results."
+              id="owner-suburb-search"
+              label="Suburb"
+              onSelect={(suburb) => {
+                setSelectedSuburb(suburb);
+                setSuburbError("");
+              }}
+              placeholder="Search suburb, city, or province"
+              selectedSuburb={selectedSuburb}
+            />
+            <label>
+              Municipality or city
+              <input readOnly value={selectedSuburb?.city ?? ""} placeholder="Select a suburb first" />
+            </label>
+            <label>
+              Province
+              <input readOnly value={selectedSuburb?.province ?? ""} placeholder="Select a suburb first" />
+            </label>
+          </div>
+        </section>
+
+        <section className="form-section">
+          <div>
+            <h2>Property details</h2>
+            <p>Keep details useful enough for agents to pitch properly.</p>
+          </div>
+          <div className="form-grid">
+            <label>Property type<select value={type} onChange={(event) => setType(event.target.value)}><option>Family home</option><option>Townhouse</option><option>Apartment</option><option>Vacant land</option></select></label>
+            <label>Bedrooms<input value={bedrooms} onChange={(event) => setBedrooms(event.target.value)} inputMode="numeric" placeholder="4" /></label>
+            <label>Bathrooms<input value={bathrooms} onChange={(event) => setBathrooms(event.target.value)} inputMode="decimal" placeholder="3" /></label>
+            <label>Parking<input value={parking} onChange={(event) => setParking(event.target.value)} placeholder="2 garages" /></label>
+            <label>Floor size<input value={floorSize} onChange={(event) => setFloorSize(event.target.value)} inputMode="numeric" placeholder="Optional m2" /></label>
+            <label>Condition<select value={condition} onChange={(event) => setCondition(event.target.value)}><option>Excellent</option><option>Good</option><option>Needs work</option></select></label>
+          </div>
+        </section>
+
+        <section className="form-section">
+          <div>
+            <h2>Selling preferences</h2>
+            <p>Use a range if you are still testing the market.</p>
+          </div>
+          <div className="form-grid">
+            <label>Price range<input value={range} onChange={(event) => setRange(event.target.value)} placeholder="R3.4m - R3.8m" /></label>
+            <label>Timeline<select value={timing} onChange={(event) => setTiming(event.target.value)}><option>Quietly exploring</option><option>Next 3 months</option><option>This year</option><option>Flexible</option></select></label>
+            <label className="full">Note for agents<textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="We are quietly exploring selling and would like to compare agent proposals first." /></label>
+            <button className="ghost-button property-value-button" type="button" onClick={handlePropertyValueRequest}>Get property value</button>
+          </div>
+        </section>
+
+        <section className="form-section privacy-section">
+          <div>
+            <h2>Privacy review</h2>
+            <p>Confirm what agents can see before publishing.</p>
+          </div>
+          <div className="privacy-summary">
+            <div><strong>Agents can see</strong><span>Suburb, approximate marker, property details, price expectation, timeline, and your public note.</span></div>
+            <div><strong>Agents cannot see</strong><span>Your name, phone, email, street address, street number, or exact property location.</span></div>
+          </div>
+        </section>
+
+        {valueNoticeOpen ? (
+          <div className="integration-notice" role="dialog" aria-modal="false" aria-live="polite">
+            <div>
+              <h3>Property valuation not connected yet</h3>
+              <p>Property valuation will be available once the valuation service is connected.</p>
+            </div>
+            <button className="ghost-button" type="button" onClick={() => setValueNoticeOpen(false)}>Close</button>
+          </div>
+        ) : null}
+
+        <div className="form-actions">
+          {error && <p className="save-message error">{error}</p>}
+          {saved && <p className="save-message">Listing added. The map will show the approximate suburb marker.</p>}
+          <button className="button" type="submit" disabled={isSaving}>{isSaving ? "Publishing..." : "Publish private listing"}</button>
+        </div>
       </form>
     </section>
   );
@@ -1015,38 +1779,38 @@ function AgentDashboard({
   onHome: () => void;
   supabaseStatus?: string | null;
 }) {
-  const [tab, setTab] = React.useState<AgentTab>("map");
+  const [tab, setTab] = React.useState<AgentTab>("overview");
   const [searchSuburb, setSearchSuburb] = React.useState<Suburb>(findSuburb("Claremont"));
   const [displayMode, setDisplayMode] = React.useState<DisplayMode>("map");
+  const navItems: Array<{ id: AgentTab; label: string; icon: IconName }> = [
+    { id: "overview", label: "Overview", icon: "home" },
+    { id: "opportunities", label: "Opportunities", icon: "briefcase" },
+    { id: "map", label: "Opportunity map", icon: "map" },
+    { id: "proposals", label: "My proposals", icon: "message" },
+    { id: "notifications", label: "Notifications", icon: "message" },
+    { id: "profile", label: "Agent profile", icon: "users" },
+    { id: "settings", label: "Account settings", icon: "lock" }
+  ];
 
   return (
     <div className="pp-app-shell">
       <AppHeader role="agent" onHome={onHome} />
       <div className="pp-app-body">
-        <SidebarTabs
-          active={tab}
-          onChange={setTab}
-          items={[
-            { id: "proposals", label: "Proposals", icon: "message" },
-            { id: "map", label: "Map", icon: "map" }
-          ]}
-        />
+        <SidebarTabs active={tab} onChange={setTab} items={navItems} />
         <main className="pp-workspace">
           {supabaseStatus ? <div className="pp-status-banner">{supabaseStatus}</div> : null}
-          <AgentSearchBar searchSuburb={searchSuburb} setSearchSuburb={setSearchSuburb} displayMode={displayMode} setDisplayMode={setDisplayMode} />
+          {tab === "overview" ? <AgentOverview listings={listings} proposals={proposals} onNavigate={setTab} /> : null}
+          {tab === "opportunities" ? <AgentOpportunities listings={listings} proposals={proposals} onSubmitProposal={onAddProposal} /> : null}
           {tab === "map" ? (
-            <MapWorkspace
-              listings={listings}
-              proposals={proposals}
-              role="agent"
-              selectedPlace={searchSuburb}
-              selectedSuburb={searchSuburb.name}
-              displayMode={displayMode}
-              onSubmitProposal={onAddProposal}
-            />
-          ) : (
-            <AgentProposalPanel listings={listings} proposals={proposals} onSubmitProposal={onAddProposal} />
-          )}
+            <>
+              <AgentSearchBar searchSuburb={searchSuburb} setSearchSuburb={setSearchSuburb} displayMode={displayMode} setDisplayMode={setDisplayMode} />
+              <MapWorkspace listings={listings} proposals={proposals} role="agent" selectedPlace={searchSuburb} selectedSuburb={searchSuburb.name} displayMode={displayMode} onSubmitProposal={onAddProposal} />
+            </>
+          ) : null}
+          {tab === "proposals" ? <AgentProposalPanel listings={listings} proposals={proposals} onSubmitProposal={onAddProposal} /> : null}
+          {tab === "notifications" ? <NotificationsPanel items={["Proposal status updates will appear here.", "Owner contact details remain locked until explicit approval."]} /> : null}
+          {tab === "profile" ? <AgentProfilePanel /> : null}
+          {tab === "settings" ? <SettingsPanel role="agent" /> : null}
         </main>
       </div>
     </div>
@@ -1064,11 +1828,53 @@ function AgentSearchBar({
   displayMode: DisplayMode;
   setDisplayMode: (mode: DisplayMode) => void;
 }) {
+  return (
+    <div className="pp-searchbar">
+      <SuburbCombobox
+        id="agent-suburb-search"
+        label="Search suburb"
+        onSelect={(suburb) => {
+          if (suburb) setSearchSuburb(suburb);
+        }}
+        placeholder="Search any suburb in South Africa"
+        selectedSuburb={searchSuburb}
+        visuallyCompact
+      />
+      <div className="pp-view-toggle">
+        <button className={displayMode === "map" ? "active" : ""} type="button" onClick={() => setDisplayMode("map")}>Map</button>
+        <button className={displayMode === "list" ? "active" : ""} type="button" onClick={() => setDisplayMode("list")}>List</button>
+      </div>
+    </div>
+  );
+}
+
+function SuburbCombobox({
+  error,
+  helpText,
+  id,
+  label,
+  onSelect,
+  placeholder,
+  selectedSuburb,
+  visuallyCompact = false
+}: {
+  error?: string;
+  helpText?: string;
+  id: string;
+  label: string;
+  onSelect: (suburb: SuburbSuggestion | null) => void;
+  placeholder: string;
+  selectedSuburb: Suburb | SuburbSuggestion | null;
+  visuallyCompact?: boolean;
+}) {
   const [query, setQuery] = React.useState("");
   const [suggestions, setSuggestions] = React.useState<SuburbSuggestion[]>([]);
   const [isOpen, setIsOpen] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
   const [hasTyped, setHasTyped] = React.useState(false);
+  const [searchError, setSearchError] = React.useState("");
+  const [activeIndex, setActiveIndex] = React.useState(-1);
+  const listboxId = `${id}-results`;
 
   React.useEffect(() => {
     let cancelled = false;
@@ -1076,19 +1882,24 @@ function AgentSearchBar({
       if (!hasTyped || query.trim().length < 2) {
         setSuggestions([]);
         setIsOpen(false);
+        setSearchError("");
+        setActiveIndex(-1);
         return;
       }
 
       setIsLoading(true);
+      setSearchError("");
       try {
         const results = await fetchSuburbSuggestions(query);
         if (!cancelled) {
           setSuggestions(results);
           setIsOpen(true);
+          setActiveIndex(results.length ? 0 : -1);
         }
       } catch {
         if (!cancelled) {
           setSuggestions([]);
+          setSearchError("Suburb search is temporarily unavailable. Please try again.");
         }
       } finally {
         if (!cancelled) {
@@ -1103,38 +1914,91 @@ function AgentSearchBar({
     };
   }, [hasTyped, query]);
 
+  React.useEffect(() => {
+    if (!hasTyped && selectedSuburb) setQuery(selectedSuburb.name);
+    if (!selectedSuburb && !hasTyped) setQuery("");
+  }, [hasTyped, selectedSuburb]);
+
+  function chooseSuburb(suburb: SuburbSuggestion) {
+    onSelect(suburb);
+    setQuery(suburb.name);
+    setHasTyped(false);
+    setIsOpen(false);
+    setSuggestions([]);
+    setActiveIndex(-1);
+  }
+
   return (
-    <div className="pp-searchbar">
-      <label className="pp-autocomplete">
+    <div className={visuallyCompact ? "pp-combobox compact" : "pp-combobox"}>
+      <label htmlFor={id}>{label}</label>
+      <div className="pp-autocomplete">
         <Icon name="search" />
         <input
+          aria-activedescendant={activeIndex >= 0 && suggestions[activeIndex] ? `${listboxId}-${activeIndex}` : undefined}
+          aria-autocomplete="list"
+          aria-controls={listboxId}
+          aria-expanded={isOpen}
+          aria-invalid={Boolean(error)}
+          aria-describedby={[helpText ? `${id}-help` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined}
           autoComplete="off"
+          id={id}
           onBlur={() => window.setTimeout(() => setIsOpen(false), 140)}
           onChange={(event) => {
             setHasTyped(true);
             setQuery(event.target.value);
             setIsOpen(true);
+            onSelect(null);
           }}
           onFocus={() => {
             if (hasTyped && query.trim().length >= 2) setIsOpen(true);
           }}
-          placeholder="Search any suburb in South Africa"
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              setIsOpen(true);
+              setActiveIndex((current) => Math.min(current + 1, suggestions.length - 1));
+            }
+            if (event.key === "ArrowUp") {
+              event.preventDefault();
+              setActiveIndex((current) => Math.max(current - 1, 0));
+            }
+            if (event.key === "Enter" && isOpen && activeIndex >= 0 && suggestions[activeIndex]) {
+              event.preventDefault();
+              chooseSuburb(suggestions[activeIndex]);
+            }
+            if (event.key === "Escape") {
+              setIsOpen(false);
+              setActiveIndex(-1);
+            }
+          }}
+          placeholder={placeholder}
+          role="combobox"
           value={query}
         />
-        {isOpen && (suggestions.length > 0 || isLoading) && (
-          <div className="pp-suggestion-menu">
+        {selectedSuburb ? (
+          <button className="pp-combobox-clear" aria-label="Clear selected suburb" type="button" onClick={() => {
+            onSelect(null);
+            setQuery("");
+            setHasTyped(false);
+            setSuggestions([]);
+            setIsOpen(false);
+          }}>×</button>
+        ) : null}
+        {isOpen && (suggestions.length > 0 || isLoading || searchError || (hasTyped && query.trim().length >= 2)) && (
+          <div className="pp-suggestion-menu" id={listboxId} role="listbox">
             {isLoading && <span className="pp-suggestion-status">Searching suburbs...</span>}
+            {!isLoading && searchError ? <span className="pp-suggestion-status">{searchError}</span> : null}
+            {!isLoading && !searchError && suggestions.length === 0 ? <span className="pp-suggestion-status">No suburbs found. Try suburb, city, or province.</span> : null}
             {suggestions.map((suggestion) => (
               <button
+                aria-selected={activeIndex === suggestions.indexOf(suggestion)}
+                className={activeIndex === suggestions.indexOf(suggestion) ? "active" : ""}
+                id={`${listboxId}-${suggestions.indexOf(suggestion)}`}
                 key={`${suggestion.name}-${suggestion.center.lat}-${suggestion.center.lng}`}
+                role="option"
                 type="button"
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  setSearchSuburb(suggestion);
-                  setQuery(suggestion.name);
-                  setHasTyped(false);
-                  setIsOpen(false);
-                }}
+                onClick={() => chooseSuburb(suggestion)}
               >
                 <span className="pp-suggestion-name">{suggestion.name}</span>
                 <span>{suggestion.label}</span>
@@ -1142,12 +2006,82 @@ function AgentSearchBar({
             ))}
           </div>
         )}
-      </label>
-      <div className="pp-view-toggle">
-        <button className={displayMode === "map" ? "active" : ""} type="button" onClick={() => setDisplayMode("map")}>Map</button>
-        <button className={displayMode === "list" ? "active" : ""} type="button" onClick={() => setDisplayMode("list")}>List</button>
       </div>
+      {helpText ? <small id={`${id}-help`}>{helpText}</small> : null}
+      {error ? <small className="field-error" id={`${id}-error`}>{error}</small> : null}
     </div>
+  );
+}
+
+function AgentOverview({ listings, proposals, onNavigate }: { listings: Listing[]; proposals: Proposal[]; onNavigate: (tab: AgentTab) => void }) {
+  const ownSubmitted = proposals.filter((proposal) => proposal.status !== "Declined" && proposal.status !== "Withdrawn");
+  return (
+    <section className="pp-page-stack">
+      <div className="pp-page-head">
+        <div><h1>Overview</h1><p>Discover private property opportunities and track submitted proposals.</p></div>
+        <button className="button" type="button" onClick={() => onNavigate("opportunities")}>Browse opportunities</button>
+      </div>
+      <div className="pp-metric-grid">
+        <MetricCard label="New opportunities" value={String(listings.filter((listing) => listing.status === "active").length)} />
+        <MetricCard label="Active proposals" value={String(ownSubmitted.length)} />
+        <MetricCard label="Shortlisted" value={String(proposals.filter((proposal) => proposal.status === "Shortlisted").length)} />
+        <MetricCard label="Accepted" value={String(proposals.filter((proposal) => proposal.status === "Accepted" || proposal.status === "Contact shared").length)} />
+      </div>
+      <div className="pp-empty-state">
+        <h2>Complete your agent profile</h2>
+        <p>Add your agency, experience, and areas served so owners can compare your proposal properly.</p>
+        <button className="ghost-button" type="button" onClick={() => onNavigate("profile")}>Edit profile</button>
+      </div>
+    </section>
+  );
+}
+
+function AgentOpportunities({
+  listings,
+  proposals,
+  onSubmitProposal
+}: {
+  listings: Listing[];
+  proposals: Proposal[];
+  onSubmitProposal: (proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) => void | Promise<void>;
+}) {
+  const [query, setQuery] = React.useState("");
+  const [type, setType] = React.useState("All");
+  const filtered = listings.filter((listing) => {
+    const matchesQuery = `${listing.suburb} ${listing.type} ${listing.range}`.toLowerCase().includes(query.toLowerCase());
+    const matchesType = type === "All" || listing.type === type;
+    return listing.status === "active" && matchesQuery && matchesType;
+  });
+
+  return (
+    <section className="pp-page-stack">
+      <div className="pp-page-head"><div><h1>Property opportunities</h1><p>Browse active private listings without seeing homeowner identity or exact address.</p></div></div>
+      <div className="pp-filter-row">
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search suburb, type, or price" />
+        <select value={type} onChange={(event) => setType(event.target.value)}><option>All</option><option>Family home</option><option>Townhouse</option><option>Apartment</option><option>Vacant land</option></select>
+      </div>
+      {filtered.length === 0 ? <div className="pp-empty-state"><h2>No matching opportunities</h2><p>Try another suburb, property type, or price range.</p></div> : null}
+      <div className="pp-opportunity-grid">
+        {filtered.map((listing) => (
+          <ListingDetail key={listing.id} listing={listing} proposals={proposals} role="agent" onSubmitProposal={onSubmitProposal} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function AgentProfilePanel() {
+  return (
+    <section className="pp-page-stack">
+      <div className="pp-page-head"><div><h1>Agent profile</h1><p>Profile fields shown to homeowners when they review your proposal.</p></div></div>
+      <form className="pp-listing-form">
+        <label>Agency<input placeholder="Agency name" /></label>
+        <label>Years of experience<input inputMode="numeric" placeholder="8" /></label>
+        <label>Areas served<input placeholder="Claremont, Newlands, Rondebosch" /></label>
+        <label className="full">Biography<textarea placeholder="Summarise your local experience and approach." /></label>
+        <div className="privacy-reminder full">Profile persistence will be moved to Supabase profile tables with RLS before production.</div>
+      </form>
+    </section>
   );
 }
 
@@ -1158,7 +2092,8 @@ function MapWorkspace({
   selectedPlace,
   selectedSuburb,
   displayMode = "map",
-  onSubmitProposal
+  onSubmitProposal,
+  variant = "app"
 }: {
   listings: Listing[];
   proposals: Proposal[];
@@ -1167,6 +2102,7 @@ function MapWorkspace({
   selectedSuburb: string;
   displayMode?: DisplayMode;
   onSubmitProposal?: (proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) => void | Promise<void>;
+  variant?: "app" | "preview";
 }) {
   const visibleListings = role === "agent" ? listingsForSuburb(listings, selectedSuburb) : listings;
   const [selectedListingId, setSelectedListingId] = React.useState(visibleListings[0]?.id ?? listings[0]?.id ?? "");
@@ -1189,7 +2125,7 @@ function MapWorkspace({
   }
 
   return (
-    <section className="pp-map-layout">
+    <section className={variant === "preview" ? "pp-map-layout preview" : "pp-map-layout"}>
       <div className="pp-map-card">
         <MapPreview
           hoveredListingId={hoveredListingId}
@@ -1206,6 +2142,7 @@ function MapWorkspace({
             hoveredListingId={hoveredListingId}
             listings={listings}
             proposals={proposals}
+            variant={variant}
             selectedListingId={selectedListing?.id}
             onHoverListing={setHoveredListingId}
             onSelectListing={setSelectedListingId}
@@ -1235,7 +2172,7 @@ function MapPreview({
   onSelect?: (id: string) => void;
   compact?: boolean;
 }) {
-  const [zoom, setZoom] = React.useState(compact ? 10 : 12);
+  const [zoom, setZoom] = React.useState(listings.length === 0 ? 5 : compact ? 10 : 12);
   const [resolvedSuburbs, setResolvedSuburbs] = React.useState<Record<string, Suburb>>({});
   const requestedBoundaries = React.useRef<Set<string>>(new Set());
   const mapRef = React.useRef<HTMLDivElement | null>(null);
@@ -1243,7 +2180,7 @@ function MapPreview({
   const selectedListing = listings.find((listing) => listing.id === selectedListingId);
   const selectedSuburbData = resolvedSuburbs[selectedSuburb] ?? (selectedPlace?.name === selectedSuburb ? selectedPlace : findSuburb(selectedSuburb));
   const selectedSuburbCenter = selectedSuburbData.center;
-  const [center, setCenter] = React.useState(selectedListing ? { lat: selectedListing.lat, lng: selectedListing.lng } : selectedSuburbCenter);
+  const [center, setCenter] = React.useState(selectedListing ? { lat: selectedListing.lat, lng: selectedListing.lng } : listings.length === 0 ? southAfricaCenter : selectedSuburbCenter);
   const dragRef = React.useRef<{
     pointerId: number;
     startX: number;
@@ -1282,9 +2219,10 @@ function MapPreview({
 
   React.useEffect(() => {
     if (!selectedListing) {
-      setCenter(selectedSuburbCenter);
+      setCenter(listings.length === 0 ? southAfricaCenter : selectedSuburbCenter);
+      if (listings.length === 0) setZoom(5);
     }
-  }, [selectedSuburb, selectedListing, selectedSuburbCenter.lat, selectedSuburbCenter.lng]);
+  }, [listings.length, selectedSuburb, selectedListing, selectedSuburbCenter.lat, selectedSuburbCenter.lng]);
 
   const focusedSuburbs = React.useMemo(() => {
     return Array.from(new Set([selectedSuburb, ...listings.map((listing) => listing.suburb)]));
@@ -1295,19 +2233,21 @@ function MapPreview({
       if (requestedBoundaries.current.has(name)) return;
 
       const suburb = selectedPlace?.name === name ? selectedPlace : suburbs.find((item) => item.name === name) ?? {
+        active: false,
+        city: "",
+        countryCode: "ZA" as const,
+        geometrySource: "Unsupported runtime fallback boundary",
+        geometryVersion: "unsupported",
+        id: `unsupported-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
         name,
+        province: "",
+        slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
         center: selectedSuburbData.center,
         boundary: fallbackBoundary(selectedSuburbData.center)
       };
 
       requestedBoundaries.current.add(name);
-      fetchAccurateSuburbBoundary(suburb)
-        .then((accurateSuburb) => {
-          setResolvedSuburbs((current) => ({ ...current, [name]: accurateSuburb }));
-        })
-        .catch(() => {
-          setResolvedSuburbs((current) => ({ ...current, [name]: suburb }));
-        });
+      setResolvedSuburbs((current) => ({ ...current, [name]: suburb }));
     });
   }, [focusedSuburbs, selectedPlace, selectedSuburbData.center]);
 
@@ -1325,7 +2265,7 @@ function MapPreview({
     for (let y = startTileY; y <= endTileY; y += 1) {
       tiles.push({
         key: `${zoom}-${x}-${y}`,
-        src: `https://a.basemaps.cartocdn.com/light_nolabels/${zoom}/${x}/${y}.png`,
+        src: `https://a.basemaps.cartocdn.com/light_all/${zoom}/${x}/${y}.png`,
         left: x * tileSize - (centerPixelX - mapWidth / 2),
         top: y * tileSize - (centerPixelY - mapHeight / 2)
       });
@@ -1387,7 +2327,7 @@ function MapPreview({
         ))}
       </div>
       <svg className="pp-suburb-overlay" viewBox={`0 0 ${mapWidth} ${mapHeight}`} aria-hidden="true">
-        {suburbOverlays.map((suburb) => {
+        {zoom >= 10 && suburbOverlays.map((suburb) => {
           const points = suburb.boundary
             .map((point) => latLngPixelPosition(point, center, zoom, mapWidth, mapHeight))
             .map((point) => `${point.left},${point.top}`)
@@ -1396,7 +2336,7 @@ function MapPreview({
           return (
             <g key={suburb.name}>
               <polygon className={suburb.name === selectedSuburb ? "active" : ""} points={points} />
-              <text x={label.left} y={label.top}>{suburb.name}</text>
+              {zoom >= 11 ? <text x={label.left} y={label.top}>{suburb.name}</text> : null}
             </g>
           );
         })}
@@ -1422,7 +2362,7 @@ function MapPreview({
       </div>
       <div className="pp-zoom-controls" aria-label="Map zoom controls">
         <button type="button" onClick={() => setZoom((value) => Math.min(value + 1, 15))}>+</button>
-        <button type="button" onClick={() => setZoom((value) => Math.max(value - 1, 8))}>−</button>
+        <button type="button" onClick={() => setZoom((value) => Math.max(value - 1, 5))}>−</button>
       </div>
       <div className="pp-map-attribution">© OpenStreetMap contributors · CARTO</div>
     </div>
@@ -1543,7 +2483,8 @@ function OwnerMapPanel({
   selectedListingId,
   hoveredListingId,
   onSelectListing,
-  onHoverListing
+  onHoverListing,
+  variant = "app"
 }: {
   listings: Listing[];
   proposals: Proposal[];
@@ -1551,15 +2492,17 @@ function OwnerMapPanel({
   hoveredListingId: string | null;
   onSelectListing: (id: string) => void;
   onHoverListing: (id: string | null) => void;
+  variant?: "app" | "preview";
 }) {
   return (
-    <div className="pp-owner-map-panel">
+    <div className={variant === "preview" ? "pp-owner-map-panel preview" : "pp-owner-map-panel"}>
       <div className="pp-side-head">
-        <p className="eyebrow">Your map</p>
+        <p className="eyebrow">{variant === "preview" ? "Map preview" : "Your map"}</p>
         <h3>Listed properties</h3>
-        <p>Click a property to move the map to that pin. Hover to highlight it.</p>
+        <p>Select a property to view its approximate map location.</p>
       </div>
       <div className="pp-owner-property-list">
+        {listings.length === 0 ? <p className="pp-empty-copy">No listed properties to show yet.</p> : null}
         {listings.map((listing) => (
           <button
             className={selectedListingId === listing.id || hoveredListingId === listing.id ? "selected" : ""}
@@ -1572,11 +2515,10 @@ function OwnerMapPanel({
             <span className="status-badge">{listing.suburb}</span>
             <strong>{listing.type}</strong>
             <span>{listing.size} · {listing.range}</span>
-            <small>{proposals.filter((proposal) => proposal.listingId === listing.id).length} proposals · {listing.listedAgo}</small>
+            <small>{variant === "preview" ? `${listing.timing} · ${listing.listedAgo}` : `${proposals.filter((proposal) => proposal.listingId === listing.id).length} proposals · ${listing.listedAgo}`}</small>
           </button>
         ))}
       </div>
-      <ProposalInbox listings={listings} proposals={proposals} />
     </div>
   );
 }
@@ -1628,6 +2570,65 @@ function AgentProposalPanel({
   );
 }
 
+function AdminDashboard({
+  listings,
+  proposals,
+  onHome,
+  supabaseStatus
+}: {
+  listings: Listing[];
+  proposals: Proposal[];
+  onHome: () => void;
+  supabaseStatus?: string | null;
+}) {
+  const counts = proposalCounts(proposals);
+
+  return (
+    <div className="pp-app-shell">
+      <AppHeader role="admin" onHome={onHome} />
+      <div className="pp-app-body admin">
+        <SidebarTabs active="overview" onChange={() => undefined} items={[{ id: "overview", label: "Overview", icon: "shield" }]} />
+        <main className="pp-workspace">
+          {supabaseStatus ? <div className="pp-status-banner">{supabaseStatus}</div> : null}
+          <section className="pp-page-stack">
+            <div className="pp-page-head">
+              <div>
+                <h1>Admin overview</h1>
+                <p>Review platform activity for the prototype. Production moderation actions should stay behind server-side controls.</p>
+              </div>
+            </div>
+            <div className="pp-metric-grid">
+              <MetricCard label="Listings" value={String(listings.length)} />
+              <MetricCard label="Proposals" value={String(counts.total)} />
+              <MetricCard label="Shortlisted" value={String(counts.shortlisted)} />
+              <MetricCard label="Accepted" value={String(counts.accepted)} />
+            </div>
+            <div className="pp-table-list">
+              {proposals.map((proposal) => {
+                const listing = listings.find((item) => item.id === proposal.listingId);
+                return (
+                  <article className="pp-row-card" key={proposal.id}>
+                    <div>
+                      <span className="status-badge">{proposal.status}</span>
+                      <h3>{proposal.agent}</h3>
+                      <p>{proposal.agency} · {listing?.type} in {listing?.suburb}</p>
+                    </div>
+                    <div>
+                      <strong>{proposal.contactShared ? "Yes" : "No"}</strong>
+                      <span>contact shared</span>
+                    </div>
+                    <span className="status-badge">{proposal.submittedAt ? timeAgo(proposal.submittedAt) : "New"}</span>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  );
+}
+
 export function App() {
   const [currentAccount, setCurrentAccount] = React.useState<PrototypeAccount | null>(() => loadSessionAccount());
   const [view, setView] = React.useState<View>("home");
@@ -1648,15 +2649,19 @@ export function App() {
 
     let cancelled = false;
     async function loadRemoteData() {
-      const [remoteListings, remoteProposals] = await Promise.all([fetchRemoteListings(), fetchRemoteProposals()]);
+      const remoteRole = currentAccount?.role ?? "public";
+      const [remoteListings, remoteProposals] = await Promise.all([
+        fetchRemoteListings(remoteRole),
+        remoteRole === "public" ? Promise.resolve([]) : fetchRemoteProposals()
+      ]);
       if (cancelled) return;
 
       if (remoteListings && remoteProposals) {
         setListings(remoteListings);
-        setProposals(remoteProposals);
+        if (remoteRole !== "public") setProposals(remoteProposals);
         setSupabaseStatus(null);
       } else {
-        setSupabaseStatus("Supabase tables are not ready yet. Run supabase/prototype.sql once.");
+        setSupabaseStatus("Supabase tables are not ready yet. Run the latest Supabase setup SQL once.");
       }
     }
 
@@ -1664,14 +2669,26 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [currentAccount?.role]);
 
-  async function addListing(listing: Omit<Listing, "id" | "lat" | "lng" | "listedAgo">) {
-    const point = pinForSuburb(listing.suburb, listings.length + 1);
+  async function addListing(listing: ListingInput) {
+    let point;
+    const suburb = listing.selectedSuburb;
+    const persistedSuburbId = suburb.active ? suburb.id : null;
+    try {
+      point = generateListingPin(suburb);
+    } catch {
+      setSupabaseStatus(`${listing.suburb} is not yet supported for anonymous map pins.`);
+      return false;
+    }
+
     if (supabase) {
       const { data, error } = await supabase
         .from("pp_listings")
         .insert({
+          anonymous_pin_generated_at: point.generatedAt,
+          anonymous_pin_strategy: point.strategy,
+          anonymous_pin_version: point.algorithmVersion,
           lat: point.lat,
           lng: point.lng,
           note: listing.note,
@@ -1679,31 +2696,73 @@ export function App() {
           price_range: listing.range,
           property_type: listing.type,
           size: listing.size,
+          status: "active",
           suburb: listing.suburb,
+          suburb_id: persistedSuburbId,
           timing: listing.timing
         })
-        .select("id,suburb,property_type,size,price_range,timing,note,lat,lng,created_at")
+        .select("id,suburb,suburb_id,property_type,size,price_range,timing,note,lat,lng,status,anonymous_pin_generated_at,anonymous_pin_strategy,anonymous_pin_version,created_at")
         .single();
 
       if (error) {
-        setSupabaseStatus("Could not save listing to Supabase. Run supabase/prototype.sql once.");
-        return;
+        if (error.message.toLowerCase().includes("column")) {
+          const fallback = await supabase
+            .from("pp_listings")
+            .insert({
+              lat: point.lat,
+              lng: point.lng,
+              note: listing.note,
+              owner_account_id: currentAccount?.id ?? null,
+              price_range: listing.range,
+              property_type: listing.type,
+              size: listing.size,
+              suburb: listing.suburb,
+              timing: listing.timing
+            })
+            .select("id,suburb,property_type,size,price_range,timing,note,lat,lng,created_at")
+            .single();
+
+          if (fallback.error) {
+            setSupabaseStatus("Could not save listing to Supabase. Run the latest Supabase setup SQL once.");
+            return false;
+          }
+
+          setListings((current) => [remoteListingToListing(fallback.data as RemoteListingRow), ...current]);
+          return true;
+        }
+
+        setSupabaseStatus(`Could not save listing to Supabase: ${error.message}`);
+        return false;
       }
 
       setListings((current) => [remoteListingToListing(data as RemoteListingRow), ...current]);
-      return;
+      return true;
     }
 
+    const listingRecord = {
+      note: listing.note,
+      range: listing.range,
+      size: listing.size,
+      suburb: listing.suburb,
+      suburbId: persistedSuburbId ?? undefined,
+      timing: listing.timing,
+      type: listing.type
+    };
     setListings((current) => [
       ...current,
       {
-        ...listing,
+        ...listingRecord,
         id: `${listing.suburb.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`,
+        anonymousPinGeneratedAt: point.generatedAt,
+        anonymousPinStrategy: point.strategy,
+        anonymousPinVersion: point.algorithmVersion,
         listedAgo: "Just now",
         lat: point.lat,
-        lng: point.lng
+        lng: point.lng,
+        status: "active"
       }
     ]);
+    return true;
   }
 
   async function addProposal(proposal: Omit<Proposal, "id" | "agent" | "agency" | "status">) {
@@ -1714,15 +2773,20 @@ export function App() {
           agency: currentAccount?.agency || "Private Pitch Realty",
           agent_account_id: currentAccount?.id ?? null,
           agent_name: currentAccount?.name || "Agent",
+          commission: "To be discussed after proposal review",
+          experience: "Local area experience supplied in the proposal message.",
           listing_id: proposal.listingId,
+          marketing_plan: proposal.pitch,
           pitch: proposal.pitch,
-          status: "Submitted"
+          status: "Submitted",
+          timeline: "Owner-led next step",
+          valuation: "Indicative range not supplied"
         })
-        .select("id,listing_id,agent_name,agency,status,pitch,created_at")
+        .select("id,listing_id,agent_name,agency,status,pitch,commission,marketing_plan,experience,timeline,valuation,viewed_at,shortlisted_at,accepted_at,declined_at,contact_shared_at,created_at")
         .single();
 
       if (error) {
-        setSupabaseStatus("Could not save proposal to Supabase. Run supabase/prototype.sql once.");
+        setSupabaseStatus("Could not save proposal to Supabase. Run the latest Supabase setup SQL once.");
         return;
       }
 
@@ -1737,9 +2801,45 @@ export function App() {
         id: `proposal-${Date.now()}`,
         agent: currentAccount?.name || "Agent",
         agency: currentAccount?.agency || "Private Pitch Realty",
+        commission: "To be discussed after proposal review",
+        experience: "Local area experience supplied in the proposal message.",
+        marketingPlan: proposal.pitch,
+        submittedAt: new Date().toISOString(),
         status: "Submitted"
       }
     ]);
+  }
+
+  async function updateProposalStatus(proposalId: string, status: Proposal["status"]) {
+    const timestamp = new Date().toISOString();
+    const previousProposals = proposals;
+    setProposals((current) => current.map((proposal) => proposal.id === proposalId ? {
+      ...proposal,
+      acceptedAt: status === "Accepted" || status === "Contact shared" ? timestamp : proposal.acceptedAt,
+      contactShared: status === "Contact shared" ? true : proposal.contactShared,
+      declinedAt: status === "Declined" ? timestamp : proposal.declinedAt,
+      shortlistedAt: status === "Shortlisted" ? timestamp : proposal.shortlistedAt,
+      status,
+      viewedAt: status === "Viewed" ? timestamp : proposal.viewedAt
+    } : proposal));
+
+    if (supabase) {
+      const { data, error } = await supabase.rpc("pp_transition_proposal_status", {
+        next_status: status,
+        proposal_id: proposalId
+      });
+      if (error) {
+        setProposals(previousProposals);
+        setSupabaseStatus(`Could not update proposal: ${error.message}`);
+        return false;
+      }
+
+      const [updatedProposal] = data as RemoteProposalRow[];
+      if (updatedProposal) {
+        setProposals((current) => current.map((proposal) => proposal.id === proposalId ? remoteProposalToProposal(updatedProposal) : proposal));
+      }
+    }
+    return true;
   }
 
   if (view === "login") {
@@ -1755,11 +2855,15 @@ export function App() {
   }
 
   if (view === "owner") {
-    return <OwnerDashboard listings={listings} proposals={proposals} onAddListing={addListing} onHome={() => setView("home")} supabaseStatus={supabaseStatus} />;
+    return <OwnerDashboard listings={listings} proposals={proposals} onAddListing={addListing} onHome={() => setView("home")} onUpdateProposal={updateProposalStatus} supabaseStatus={supabaseStatus} />;
   }
 
   if (view === "agent") {
     return <AgentDashboard listings={listings} proposals={proposals} onAddProposal={addProposal} onHome={() => setView("home")} supabaseStatus={supabaseStatus} />;
+  }
+
+  if (view === "admin") {
+    return <AdminDashboard listings={listings} proposals={proposals} onHome={() => setView("home")} supabaseStatus={supabaseStatus} />;
   }
 
   return <HomePage onLogin={() => setView("login")} />;
